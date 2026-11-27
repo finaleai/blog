@@ -1,0 +1,15 @@
+{
+  "name": "finaleai-blog",
+  "type": "module",
+  "version": "1.0.0",
+  "description": "温暖柔和・生活手账风个人文章与图文网站 (finaleai.top)",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "astro": "astro"
+  },
+  "dependencies": {
+    "astro": "^5.7.10"
+  }
+}

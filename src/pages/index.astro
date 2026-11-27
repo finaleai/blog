@@ -1,0 +1,299 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import PostCard from '../components/PostCard.astro';
+import { SITE_CONFIG } from '../site.config';
+import { getPublishedPosts } from '../utils/posts';
+import { MOMENTS } from '../data/moments';
+
+const posts = await getPublishedPosts();
+const latestMoment = MOMENTS[0];
+---
+
+<BaseLayout>
+  <!-- 顶部温暖手账风个人介绍 Hero 区 -->
+  <section class="hero journal-card washi-tape">
+    <div class="hero-main">
+      <div class="hero-avatar-wrap">
+        <img
+          src={SITE_CONFIG.author.avatar}
+          alt={SITE_CONFIG.author.name}
+          class="hero-avatar"
+          width="104"
+          height="104"
+        />
+      </div>
+
+      <div class="hero-content">
+        <div class="hero-status">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span>{SITE_CONFIG.author.status}</span>
+        </div>
+
+        <h1 class="hero-greeting">{SITE_CONFIG.author.greeting}</h1>
+        <p class="hero-bio">{SITE_CONFIG.author.bio}</p>
+
+        <div class="hero-bottom">
+          <div class="hero-interests">
+            {SITE_CONFIG.author.interests.map((item) => (
+              <span class="interest-chip">{item}</span>
+            ))}
+          </div>
+
+          <div class="hero-socials">
+            {SITE_CONFIG.author.socials.map((s) => (
+              <a
+                href={s.href}
+                class="social-link"
+                target={s.href.startsWith('http') ? '_blank' : undefined}
+                rel={s.href.startsWith('http') ? 'noopener noreferrer' : undefined}
+              >
+                {s.label} ↗
+              </a>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+
+    {latestMoment && (
+      <a href="/moments" class="hero-moment-strip">
+        <span class="moment-pill">最新碎碎念</span>
+        <span class="moment-preview">{latestMoment.content}</span>
+        <span class="moment-more">查看全部 →</span>
+      </a>
+    )}
+  </section>
+
+  <!-- 最新文章列表（左文右图圆角卡片） -->
+  <section class="posts-section" aria-labelledby="latest-posts-heading">
+    <div class="section-head">
+      <h2 id="latest-posts-heading" class="section-title">最新文章</h2>
+      <a href="/archive" class="section-link">
+        共 {posts.length} 篇 · 按归档与标签浏览 →
+      </a>
+    </div>
+
+    <div class="posts-list">
+      {posts.map((post) => <PostCard post={post} />)}
+    </div>
+  </section>
+</BaseLayout>
+
+<style>
+  .hero {
+    padding: 34px 32px 24px;
+    margin-bottom: 42px;
+  }
+
+  .hero-main {
+    display: flex;
+    align-items: flex-start;
+    gap: 28px;
+  }
+
+  .hero-avatar-wrap {
+    flex-shrink: 0;
+    padding: 5px;
+    border-radius: 24px;
+    background: var(--bg-surface-soft);
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow-sm);
+  }
+
+  .hero-avatar {
+    width: 104px;
+    height: 104px;
+    border-radius: 19px;
+    object-fit: cover;
+  }
+
+  .hero-content {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .hero-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 12px;
+    border-radius: var(--radius-pill);
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-size: 0.8rem;
+    font-weight: 500;
+    margin-bottom: 12px;
+  }
+
+  .status-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 0 3px rgba(196, 99, 62, 0.22);
+  }
+
+  .hero-greeting {
+    font-size: 1.72rem;
+    margin: 0 0 10px;
+  }
+
+  .hero-bio {
+    margin: 0 0 18px;
+    color: var(--text-secondary);
+    font-size: 0.98rem;
+    line-height: 1.8;
+  }
+
+  .hero-bottom {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  .hero-interests {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .interest-chip {
+    font-size: 0.8rem;
+    padding: 3px 11px;
+    border-radius: var(--radius-pill);
+    background: var(--bg-surface-soft);
+    color: var(--text-secondary);
+    border: 1px solid var(--border);
+  }
+
+  .hero-socials {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+
+  .social-link {
+    font-size: 0.86rem;
+    color: var(--accent);
+    font-weight: 500;
+    transition: color var(--transition);
+  }
+
+  .social-link:hover {
+    color: var(--accent-hover);
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+
+  .hero-moment-strip {
+    margin-top: 24px;
+    padding: 12px 16px;
+    border-radius: var(--radius-sm);
+    background: var(--bg-surface-soft);
+    border: 1px dashed var(--border-strong);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 0.88rem;
+    transition: border-color var(--transition), background var(--transition);
+  }
+
+  .hero-moment-strip:hover {
+    border-color: var(--accent);
+    background: var(--bg-surface-hover);
+  }
+
+  .moment-pill {
+    flex-shrink: 0;
+    font-size: 0.76rem;
+    font-weight: 600;
+    padding: 2px 9px;
+    border-radius: var(--radius-pill);
+    background: var(--bg-surface);
+    color: var(--accent);
+    border: 1px solid var(--border);
+  }
+
+  .moment-preview {
+    flex: 1;
+    min-width: 0;
+    color: var(--text-secondary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .moment-more {
+    flex-shrink: 0;
+    color: var(--accent);
+    font-size: 0.82rem;
+    font-weight: 500;
+  }
+
+  .section-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+
+  .section-title {
+    font-size: 1.38rem;
+    margin: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .section-title::before {
+    content: '';
+    width: 6px;
+    height: 20px;
+    border-radius: 999px;
+    background: var(--accent);
+  }
+
+  .section-link {
+    font-size: 0.88rem;
+    color: var(--text-muted);
+    transition: color var(--transition);
+  }
+
+  .section-link:hover {
+    color: var(--accent);
+  }
+
+  .posts-list {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  @media (max-width: 680px) {
+    .hero {
+      padding: 26px 20px 20px;
+    }
+
+    .hero-main {
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .hero-avatar {
+      width: 82px;
+      height: 82px;
+    }
+
+    .hero-greeting {
+      font-size: 1.42rem;
+    }
+
+    .moment-more {
+      display: none;
+    }
+  }
+</style>

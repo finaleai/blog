@@ -1,0 +1,192 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { MOMENTS } from '../data/moments';
+import { SITE_CONFIG } from '../site.config';
+---
+
+<BaseLayout title="碎碎念" description="像手账便签一样的短句、心情与随手拍记录。">
+  <header class="page-header">
+    <h1>碎碎念</h1>
+    <p>不必凑成一篇长文。路上的晚霞、刚泡好的咖啡、夜里划下的句子，都轻轻贴在这里。</p>
+  </header>
+
+  <div class="moments-feed">
+    {MOMENTS.map((item) => (
+      <article class="moment-card journal-card" id={item.id}>
+        <div class="moment-header">
+          <div class="moment-author">
+            <img
+              src={SITE_CONFIG.author.avatar}
+              alt={SITE_CONFIG.author.name}
+              class="moment-avatar"
+              width="38"
+              height="38"
+            />
+            <div>
+              <div class="moment-name">{SITE_CONFIG.author.name}</div>
+              <div class="moment-meta">
+                <time>{item.date}</time>
+                {item.location && (
+                  <>
+                    <span class="dot">·</span>
+                    <span>{item.location}</span>
+                  </>
+                )}
+              </div>
+            </div>
+          </div>
+
+          <span class="mood-tag">{item.mood}</span>
+        </div>
+
+        <p class="moment-text">{item.content}</p>
+
+        {item.images && item.images.length > 0 && (
+          <div class:list={['moment-gallery', `count-${Math.min(item.images.length, 3)}`]}>
+            {item.images.map((img) => (
+              <figure class="moment-photo">
+                <img src={img.src} alt={img.alt} loading="lazy" data-lightbox="true" />
+              </figure>
+            ))}
+          </div>
+        )}
+      </article>
+    ))}
+  </div>
+</BaseLayout>
+
+<style>
+  .moments-feed {
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+    position: relative;
+  }
+
+  .moment-card {
+    padding: 24px 26px;
+    position: relative;
+  }
+
+  /* 手账便签右上角柔和折角/胶带小点缀 */
+  .moment-card::after {
+    content: '';
+    position: absolute;
+    top: -6px;
+    right: 28px;
+    width: 44px;
+    height: 12px;
+    border-radius: 3px;
+    background: rgba(181, 122, 73, 0.24);
+    transform: rotate(2.5deg);
+    pointer-events: none;
+  }
+
+  .moment-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+
+  .moment-author {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .moment-avatar {
+    width: 38px;
+    height: 38px;
+    border-radius: 12px;
+    object-fit: cover;
+    border: 1px solid var(--border);
+  }
+
+  .moment-name {
+    font-weight: 600;
+    font-size: 0.94rem;
+    line-height: 1.3;
+  }
+
+  .moment-meta {
+    font-size: 0.78rem;
+    color: var(--text-muted);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 2px;
+  }
+
+  .dot {
+    opacity: 0.5;
+  }
+
+  .mood-tag {
+    font-size: 0.78rem;
+    padding: 3px 11px;
+    border-radius: var(--radius-pill);
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-weight: 500;
+    flex-shrink: 0;
+  }
+
+  .moment-text {
+    margin: 0;
+    font-size: 0.98rem;
+    line-height: 1.85;
+    color: var(--text-primary);
+    white-space: pre-line;
+  }
+
+  .moment-gallery {
+    margin-top: 16px;
+    display: grid;
+    gap: 12px;
+  }
+
+  .moment-gallery.count-1 {
+    grid-template-columns: minmax(0, 460px);
+  }
+
+  .moment-gallery.count-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .moment-gallery.count-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .moment-photo {
+    margin: 0;
+    border-radius: 12px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    background: var(--bg-surface-soft);
+  }
+
+  .moment-photo img {
+    width: 100%;
+    height: 100%;
+    max-height: 320px;
+    object-fit: cover;
+    transition: transform 0.35s ease;
+  }
+
+  .moment-photo:hover img {
+    transform: scale(1.03);
+  }
+
+  @media (max-width: 640px) {
+    .moment-card {
+      padding: 20px;
+    }
+
+    .moment-gallery.count-2,
+    .moment-gallery.count-3 {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

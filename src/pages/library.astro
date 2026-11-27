@@ -1,0 +1,269 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { FRIEND_LINKS, MEDIA_ITEMS, type MediaType } from '../data/library';
+
+const typeLabel: Record<MediaType, string> = {
+  book: '读书',
+  movie: '观影',
+  music: '音乐',
+};
+---
+
+<BaseLayout title="书影音 · 友链" description="近期读过的书、看过的电影、听过的音乐与收藏的好网站。">
+  <header class="page-header">
+    <h1>书影音 · 友链</h1>
+    <p>记录最近陪伴过我的书、电影与旋律，也把喜欢的互联网小站收藏在这里。</p>
+  </header>
+
+  <!-- 书影音打卡区 -->
+  <section class="library-section" aria-labelledby="media-heading">
+    <div class="section-bar">
+      <h2 id="media-heading" class="section-title">书影音手账</h2>
+      <div class="media-tabs" id="media-tabs" role="tablist">
+        <button type="button" class="tag-pill active" data-media-filter="">全部</button>
+        <button type="button" class="tag-pill" data-media-filter="book">读书</button>
+        <button type="button" class="tag-pill" data-media-filter="movie">观影</button>
+        <button type="button" class="tag-pill" data-media-filter="music">音乐</button>
+      </div>
+    </div>
+
+    <div class="media-grid" id="media-grid">
+      {MEDIA_ITEMS.map((item) => (
+        <article class="media-card journal-card" data-media-type={item.type}>
+          <div class="media-top">
+            <span class:list={['type-badge', `type-${item.type}`]}>{typeLabel[item.type]}</span>
+            <span class="media-date">{item.date} · {item.status}</span>
+          </div>
+
+          <h3 class="media-title">{item.title}</h3>
+          <div class="media-creator">{item.creator}</div>
+
+          <div class="media-stars" aria-label={`评分 ${item.rating} 星`}>
+            {'★'.repeat(item.rating)}
+            <span class="empty-stars">{'★'.repeat(5 - item.rating)}</span>
+          </div>
+
+          <p class="media-note">{item.note}</p>
+        </article>
+      ))}
+    </div>
+  </section>
+
+  <hr class="dashed-divider" />
+
+  <!-- 友链收藏区 -->
+  <section class="friends-section" aria-labelledby="friends-heading">
+    <div class="section-bar">
+      <h2 id="friends-heading" class="section-title">友情链接与收藏</h2>
+    </div>
+
+    <div class="friends-grid">
+      {FRIEND_LINKS.map((link) => (
+        <a
+          href={link.url}
+          class="friend-card journal-card journal-card-interactive"
+          target={link.url.startsWith('http') ? '_blank' : undefined}
+          rel={link.url.startsWith('http') ? 'noopener noreferrer' : undefined}
+        >
+          <div class="friend-top">
+            <span class="friend-name">{link.name}</span>
+            <span class="friend-tag">{link.tag}</span>
+          </div>
+          <p class="friend-desc">{link.description}</p>
+          <span class="friend-url">{link.url.replace(/^https?:\/\//, '').replace(/^mailto:/, '')} ↗</span>
+        </a>
+      ))}
+    </div>
+  </section>
+</BaseLayout>
+
+<script is:inline>
+  (function () {
+    var tabs = Array.prototype.slice.call(document.querySelectorAll('#media-tabs [data-media-filter]'));
+    var cards = Array.prototype.slice.call(document.querySelectorAll('#media-grid [data-media-type]'));
+
+    tabs.forEach(function (tab) {
+      tab.addEventListener('click', function () {
+        var filter = tab.getAttribute('data-media-filter') || '';
+        tabs.forEach(function (t) {
+          t.classList.toggle('active', t === tab);
+        });
+        cards.forEach(function (card) {
+          var type = card.getAttribute('data-media-type');
+          card.style.display = !filter || type === filter ? '' : 'none';
+        });
+      });
+    });
+  })();
+</script>
+
+<style>
+  .section-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+
+  .section-title {
+    font-size: 1.35rem;
+    margin: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .section-title::before {
+    content: '';
+    width: 6px;
+    height: 19px;
+    border-radius: 999px;
+    background: var(--accent);
+  }
+
+  .media-tabs {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .media-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+  }
+
+  .media-card {
+    padding: 20px 22px;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .media-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+
+  .type-badge {
+    font-size: 0.76rem;
+    font-weight: 600;
+    padding: 2px 10px;
+    border-radius: var(--radius-pill);
+  }
+
+  .type-book {
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+
+  .type-movie {
+    background: rgba(181, 122, 73, 0.16);
+    color: var(--accent-caramel);
+  }
+
+  .type-music {
+    background: var(--bg-surface-soft);
+    color: var(--text-secondary);
+    border: 1px solid var(--border);
+  }
+
+  .media-date {
+    font-size: 0.78rem;
+    color: var(--text-muted);
+  }
+
+  .media-title {
+    font-size: 1.15rem;
+    margin: 0 0 4px;
+  }
+
+  .media-creator {
+    font-size: 0.84rem;
+    color: var(--text-muted);
+    margin-bottom: 8px;
+  }
+
+  .media-stars {
+    color: #d68a3e;
+    font-size: 0.92rem;
+    letter-spacing: 2px;
+    margin-bottom: 10px;
+  }
+
+  .empty-stars {
+    opacity: 0.22;
+  }
+
+  .media-note {
+    margin: 0;
+    font-size: 0.9rem;
+    color: var(--text-secondary);
+    line-height: 1.72;
+  }
+
+  .friends-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+  }
+
+  .friend-card {
+    padding: 18px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .friend-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .friend-name {
+    font-family: var(--font-serif);
+    font-weight: 600;
+    font-size: 1.02rem;
+    color: var(--text-primary);
+  }
+
+  .friend-card:hover .friend-name {
+    color: var(--accent);
+  }
+
+  .friend-tag {
+    font-size: 0.72rem;
+    padding: 2px 8px;
+    border-radius: var(--radius-pill);
+    background: var(--bg-surface-soft);
+    color: var(--text-muted);
+    flex-shrink: 0;
+  }
+
+  .friend-desc {
+    margin: 0;
+    font-size: 0.86rem;
+    color: var(--text-secondary);
+    line-height: 1.65;
+    flex: 1;
+  }
+
+  .friend-url {
+    font-family: var(--font-mono);
+    font-size: 0.76rem;
+    color: var(--accent);
+  }
+
+  @media (max-width: 780px) {
+    .media-grid,
+    .friends-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 750" fill="none">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#F6DFC6"/>
+      <stop offset="55%" stop-color="#FBEAD6"/>
+      <stop offset="100%" stop-color="#F2C8A2"/>
+    </linearGradient>
+    <linearGradient id="sun" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FFF2D6"/>
+      <stop offset="100%" stop-color="#E79C69"/>
+    </linearGradient>
+    <linearGradient id="road" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#DFC4AC"/>
+      <stop offset="100%" stop-color="#C89F81"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="750" fill="url(#sky)"/>
+  <!-- Sunset Sun -->
+  <circle cx="880" cy="250" r="112" fill="url(#sun)" opacity="0.9"/>
+  <circle cx="880" cy="250" r="165" fill="#F8C89B" opacity="0.26"/>
+  <!-- Soft distant hills -->
+  <path d="M0 450 Q240 370 500 430 T1200 410 L1200 750 L0 750 Z" fill="#E3BC9A"/>
+  <path d="M0 505 Q320 445 640 495 T1200 470 L1200 750 L0 750 Z" fill="#D4A27D"/>
+  <!-- Warm cottage silhouette -->
+  <rect x="190" y="385" width="210" height="145" rx="6" fill="#FAF0E3"/>
+  <polygon points="170,390 295,305 420,390" fill="#C4633E"/>
+  <rect x="240" y="425" width="42" height="52" rx="4" fill="#E9B882"/>
+  <rect x="315" y="425" width="42" height="52" rx="4" fill="#E9B882"/>
+  <path d="M261 425 V477 M240 451 H282 M336 425 V477 M315 451 H357" stroke="#C4633E" stroke-width="3" opacity="0.5"/>
+  <!-- Winding lane -->
+  <path d="M0 645 Q420 560 760 615 T1200 570 L1200 750 L0 750 Z" fill="url(#road)"/>
+  <path d="M120 750 Q480 620 820 650 T1200 615 L1200 750 Z" fill="#BA8B6B" opacity="0.35"/>
+  <!-- Autumn trees -->
+  <g>
+    <rect x="108" y="435" width="16" height="165" rx="8" fill="#7D533C"/>
+    <circle cx="116" cy="390" r="76" fill="#C86A42"/>
+    <circle cx="72" cy="422" r="52" fill="#D9895B"/>
+    <circle cx="158" cy="428" r="54" fill="#B65934"/>
+  </g>
+  <g>
+    <rect x="1038" y="420" width="18" height="190" rx="8" fill="#7D533C"/>
+    <circle cx="1046" cy="368" r="88" fill="#C4633E"/>
+    <circle cx="992" cy="408" r="58" fill="#DF9564"/>
+    <circle cx="1100" cy="410" r="60" fill="#A94E2C"/>
+  </g>
+  <!-- Falling leaves -->
+  <g fill="#C4633E" opacity="0.65">
+    <ellipse cx="480" cy="330" rx="10" ry="5" transform="rotate(-24 480 330)"/>
+    <ellipse cx="560" cy="270" rx="9" ry="4.5" transform="rotate(18 560 270)"/>
+    <ellipse cx="670" cy="360" rx="11" ry="5" transform="rotate(-12 670 360)"/>
+    <ellipse cx="755" cy="445" rx="9" ry="4.5" transform="rotate(28 755 445)"/>
+    <ellipse cx="385" cy="545" rx="10" ry="4.5" transform="rotate(-35 385 545)"/>
+    <ellipse cx="890" cy="515" rx="10" ry="5" transform="rotate(14 890 515)"/>
+  </g>
+  <!-- Vintage bicycle silhouette -->
+  <g stroke="#5E4030" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none" transform="translate(530, 505) scale(0.95)">
+    <circle cx="42" cy="86" r="34"/>
+    <circle cx="164" cy="86" r="34"/>
+    <path d="M42 86 L92 86 L132 38 L74 38 Z"/>
+    <path d="M92 86 L74 26 M62 26 H86"/>
+    <path d="M164 86 L132 22 L146 16"/>
+    <rect x="140" y="34" width="28" height="22" rx="4" fill="#D99B66" stroke="#5E4030" stroke-width="4"/>
+  </g>
+</svg>

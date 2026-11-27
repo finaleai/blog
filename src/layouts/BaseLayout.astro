@@ -1,0 +1,78 @@
+---
+import Header from '../components/Header.astro';
+import Footer from '../components/Footer.astro';
+import SearchModal from '../components/SearchModal.astro';
+import Lightbox from '../components/Lightbox.astro';
+import { SITE_CONFIG } from '../site.config';
+import '../styles/global.css';
+
+interface Props {
+  title?: string;
+  description?: string;
+  image?: string;
+  wide?: boolean;
+}
+
+const {
+  title,
+  description = SITE_CONFIG.subtitle,
+  image = SITE_CONFIG.author.avatar,
+  wide = false,
+} = Astro.props;
+
+const pageTitle = title ? `${title} · ${SITE_CONFIG.title}` : `${SITE_CONFIG.title} · ${SITE_CONFIG.subtitle}`;
+const canonicalURL = new URL(Astro.url.pathname, SITE_CONFIG.domain);
+const ogImageURL = new URL(image, SITE_CONFIG.domain);
+---
+
+<!doctype html>
+<html lang={SITE_CONFIG.language}>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="canonical" href={canonicalURL} />
+    <title>{pageTitle}</title>
+    <meta name="description" content={description} />
+
+    <!-- Open Graph -->
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={pageTitle} />
+    <meta property="og:description" content={description} />
+    <meta property="og:image" content={ogImageURL} />
+    <meta property="og:url" content={canonicalURL} />
+
+    <!-- 优雅中文字体：标题文艺衬线体 + 正文清晰无衬线体（含本地字体回退，不阻塞渲染） -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600&family=Noto+Serif+SC:wght@500;600;700&display=swap"
+      rel="stylesheet"
+    />
+
+    <!-- 首屏防闪烁：默认浅色，仅当用户手动切换为深色时启用 dark -->
+    <script is:inline>
+      (function () {
+        try {
+          var saved = localStorage.getItem('journal-theme');
+          if (saved === 'dark') {
+            document.documentElement.setAttribute('data-theme', 'dark');
+          } else {
+            document.documentElement.setAttribute('data-theme', 'light');
+          }
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body>
+    <Header />
+    <main class="main-content">
+      <div class={wide ? 'container-wide' : 'container'}>
+        <slot />
+      </div>
+    </main>
+    <Footer />
+    <SearchModal />
+    <Lightbox />
+  </body>
+</html>

@@ -1,0 +1,278 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { estimateReadingTime, formatDateShort, getPublishedPosts } from '../utils/posts';
+
+const posts = await getPublishedPosts();
+
+// 统计所有标签及对应文章数
+const tagMap = new Map<string, number>();
+for (const post of posts) {
+  for (const tag of post.data.tags) {
+    tagMap.set(tag, (tagMap.get(tag) || 0) + 1);
+  }
+}
+const allTags = Array.from(tagMap.entries()).sort((a, b) => b[1] - a[1]);
+
+// 按年份分组（按时间纯倒序）
+const sortedByDate = [...posts].sort(
+  (a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf()
+);
+const yearMap = new Map<number, typeof posts>();
+for (const post of sortedByDate) {
+  const y = post.data.pubDate.getUTCFullYear();
+  if (!yearMap.has(y)) yearMap.set(y, []);
+  yearMap.get(y)!.push(post);
+}
+const groupedYears = Array.from(yearMap.entries()).sort((a, b) => b[0] - a[0]);
+---
+
+<BaseLayout title="归档与标签" description="按时间线与主题标签翻阅所有历史文章。">
+  <header class="page-header">
+    <h1>归档与标签</h1>
+    <p>共记录了 {posts.length} 篇文章，按时间与主题收藏于此。点击下方标签可以随时筛选。</p>
+  </header>
+
+  <!-- 标签筛选云 -->
+  <section class="tags-panel journal-card" aria-label="按标签筛选">
+    <div class="tags-head">
+      <span class="tags-label">主题标签</span>
+      <span class="filter-status" id="filter-status">显示全部 {posts.length} 篇</span>
+    </div>
+    <div class="tags-cloud" id="tags-cloud">
+      <button type="button" class="tag-pill active" data-tag="">
+        全部 ({posts.length})
+      </button>
+      {allTags.map(([tag, count]) => (
+        <button type="button" class="tag-pill" data-tag={tag}>
+          #{tag} <span class="tag-count">{count}</span>
+        </button>
+      ))}
+    </div>
+  </section>
+
+  <!-- 按年份时间线 -->
+  <div class="timeline" id="archive-timeline">
+    {groupedYears.map(([year, yearPosts]) => (
+      <section class="year-group" data-year-group>
+        <h2 class="year-heading">
+          <span>{year}</span>
+          <span class="year-line" aria-hidden="true"></span>
+        </h2>
+
+        <ul class="archive-list">
+          {yearPosts.map((post) => {
+            const { minutes } = estimateReadingTime(post.body);
+            return (
+              <li
+                class="archive-row journal-card journal-card-interactive"
+                data-tags={post.data.tags.join(',')}
+              >
+                <a href={`/posts/${post.id}`} class="archive-link">
+                  <time class="archive-date" datetime={post.data.pubDate.toISOString()}>
+                    {formatDateShort(post.data.pubDate).slice(5)}
+                  </time>
+                  <div class="archive-main">
+                    <div class="archive-title-line">
+                      <span class="category-badge">{post.data.category}</span>
+                      <span class="archive-title">{post.data.title}</span>
+                    </div>
+                    <div class="archive-sub">
+                      <span>约 {minutes} 分钟阅读</span>
+                      {post.data.tags.length > 0 && (
+                        <>
+                          <span class="sep">·</span>
+                          <span>{post.data.tags.map((t) => `#${t}`).join('  ')}</span>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                </a>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+    ))}
+  </div>
+</BaseLayout>
+
+<script is:inline>
+  (function () {
+    var buttons = Array.prototype.slice.call(document.querySelectorAll('#tags-cloud [data-tag]'));
+    var rows = Array.prototype.slice.call(document.querySelectorAll('.archive-row'));
+    var yearGroups = Array.prototype.slice.call(document.querySelectorAll('[data-year-group]'));
+    var statusEl = document.getElementById('filter-status');
+
+    function applyTag(tag) {
+      buttons.forEach(function (btn) {
+        if ((btn.getAttribute('data-tag') || '') === tag) {
+          btn.classList.add('active');
+        } else {
+          btn.classList.remove('active');
+        }
+      });
+
+      var visibleCount = 0;
+      rows.forEach(function (row) {
+        var rowTags = (row.getAttribute('data-tags') || '').split(',').filter(Boolean);
+        var match = !tag || rowTags.indexOf(tag) !== -1;
+        row.style.display = match ? '' : 'none';
+        if (match) visibleCount++;
+      });
+
+      yearGroups.forEach(function (group) {
+        var visibleInYear = group.querySelectorAll('.archive-row:not([style*="display: none"])').length;
+        group.style.display = visibleInYear > 0 ? '' : 'none';
+      });
+
+      if (statusEl) {
+        statusEl.textContent = tag
+          ? '标签 #' + tag + ' 下共 ' + visibleCount + ' 篇'
+          : '显示全部 ' + visibleCount + ' 篇';
+      }
+    }
+
+    buttons.forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var tag = btn.getAttribute('data-tag') || '';
+        applyTag(tag);
+        var url = new URL(window.location.href);
+        if (tag) url.searchParams.set('tag', tag);
+        else url.searchParams.delete('tag');
+        window.history.replaceState({}, '', url);
+      });
+    });
+
+    // 支持从文章标签链接跳转进来时自动筛选 ?tag=xxx
+    var initialTag = new URLSearchParams(window.location.search).get('tag') || '';
+    if (initialTag) {
+      applyTag(initialTag);
+    }
+  })();
+</script>
+
+<style>
+  .tags-panel {
+    padding: 20px 24px;
+    margin-bottom: 34px;
+  }
+
+  .tags-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 14px;
+    font-size: 0.88rem;
+  }
+
+  .tags-label {
+    font-family: var(--font-serif);
+    font-weight: 600;
+    color: var(--text-primary);
+  }
+
+  .filter-status {
+    color: var(--text-muted);
+    font-size: 0.84rem;
+  }
+
+  .tags-cloud {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 9px;
+  }
+
+  .tag-count {
+    opacity: 0.68;
+    font-size: 0.74rem;
+  }
+
+  .year-group {
+    margin-bottom: 34px;
+  }
+
+  .year-heading {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    font-size: 1.45rem;
+    margin: 0 0 16px;
+    color: var(--accent);
+  }
+
+  .year-line {
+    flex: 1;
+    height: 1px;
+    border-top: 1px dashed var(--border-strong);
+  }
+
+  .archive-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .archive-link {
+    display: flex;
+    align-items: flex-start;
+    gap: 18px;
+    padding: 16px 20px;
+  }
+
+  .archive-date {
+    font-family: var(--font-mono);
+    font-size: 0.86rem;
+    color: var(--text-muted);
+    padding-top: 3px;
+    flex-shrink: 0;
+    min-width: 52px;
+  }
+
+  .archive-main {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .archive-title-line {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 9px;
+    margin-bottom: 6px;
+  }
+
+  .archive-title {
+    font-family: var(--font-serif);
+    font-size: 1.08rem;
+    font-weight: 600;
+    color: var(--text-primary);
+    transition: color var(--transition);
+  }
+
+  .archive-row:hover .archive-title {
+    color: var(--accent);
+  }
+
+  .archive-sub {
+    font-size: 0.82rem;
+    color: var(--text-muted);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .sep {
+    opacity: 0.5;
+  }
+
+  @media (max-width: 600px) {
+    .archive-link {
+      flex-direction: column;
+      gap: 6px;
+      padding: 15px 16px;
+    }
+  }
+</style>
