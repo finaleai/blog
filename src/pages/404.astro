@@ -1,0 +1,41 @@
+---
+import { sitePath } from '../utils/site-path';
+import BaseLayout from '../layouts/BaseLayout.astro';
+---
+
+<BaseLayout title="页面找不到了" description="返回首页、浏览博客和笔记，或搜索拾光手账。" noindex>
+  <section class="not-found journal-card" aria-labelledby="not-found-heading">
+    <img src={sitePath('/images/star-coast.webp')} alt="" />
+    <p class="error-code">404</p>
+    <h1 id="not-found-heading">页面找不到了</h1>
+    <p>可以回到首页，也可以按标题或标签找找你想读的内容。</p>
+    <div class="not-found-actions">
+      <a href={sitePath('/')} class="home-link">返回首页</a>
+      <a href={sitePath('/archive')}>浏览博客</a>
+      <a href={sitePath('/kb/')}>浏览笔记</a>
+      <button type="button" data-open-search aria-haspopup="dialog" aria-controls="search-modal">站内搜索</button>
+    </div>
+  </section>
+</BaseLayout>
+
+<style>
+  .not-found { max-width: 620px; margin: 20px auto 40px; padding: 40px 26px; text-align: center; }
+  .not-found img { border-radius: var(--radius-sm); margin-bottom: 20px; }
+  .not-found h1 { margin: 0 0 12px; font-size: clamp(1.55rem, 5vw, 2.2rem); }
+  .not-found p { margin: 0 0 14px; color: var(--text-secondary); }
+  .not-found .error-code { margin: 0 0 5px; color: var(--accent); font-family: var(--font-mono); }
+  .not-found-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 9px; margin-top: 24px; }
+  .not-found-actions :is(a, button) {
+    display: inline-flex;
+    align-items: center;
+    min-height: 42px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-pill);
+    padding: 5px 15px;
+    color: var(--accent);
+    background: var(--bg-surface);
+    font-size: 0.9375rem;
+    font-family: inherit;
+  }
+  .not-found-actions .home-link, .not-found-actions :is(a, button):hover { background: var(--accent-soft); }
+</style>

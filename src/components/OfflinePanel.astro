@@ -1,0 +1,276 @@
+---
+import { sitePath } from '../utils/site-path';
+import { getPublishedPosts } from '../utils/posts';
+
+const posts = await getPublishedPosts();
+const production = import.meta.env.PROD;
+---
+
+<section class="offline-panel journal-card" aria-labelledby="offline-heading" data-offline-panel={production ? 'enabled' : 'development'}>
+  <div class="offline-heading">
+    <h2 id="offline-heading">离线阅读</h2>
+    <button type="button" class="offline-button" data-offline-install hidden>安装应用</button>
+  </div>
+  <p class="offline-status" role="status" data-offline-status>{production ? '正在检查离线功能…' : '离线保存可在本地构建预览中使用。'}</p>
+  <form class="offline-form" data-offline-form hidden>
+    <label class="offline-field">
+      <span>选择要保存的文章</span>
+      <select name="article" required>
+        <option value="">请选择</option>
+        {posts.map((post) => <option value={sitePath('/posts/' + post.id)}>{post.data.title}</option>)}
+      </select>
+    </label>
+    <button type="submit" class="offline-button offline-primary">保存离线版本</button>
+  </form>
+  <ul class="offline-list" aria-label="已离线保存的文章" data-offline-list hidden></ul>
+</section>
+
+<script>
+  import { canInstallApp, installApp, installPromptChanged, offlineRequest, saveOfflineArticle } from '../offline/client';
+  import type { OfflineArticle } from '../offline/client';
+
+  const panel = document.querySelector<HTMLElement>('[data-offline-panel="enabled"]');
+  const status = panel?.querySelector<HTMLElement>('[data-offline-status]');
+  const list = panel?.querySelector<HTMLElement>('[data-offline-list]');
+  const form = panel?.querySelector<HTMLFormElement>('[data-offline-form]');
+  const select = form?.querySelector<HTMLSelectElement>('select');
+  const submit = form?.querySelector<HTMLButtonElement>('button');
+  const install = panel?.querySelector<HTMLButtonElement>('[data-offline-install]');
+
+  if (panel && status && list && form && select && submit && install) {
+    initPanel({ panel, status, list, form, select, submit, install });
+  }
+
+  function initPanel({ panel, status, list, form, select, submit, install }: {
+    panel: HTMLElement;
+    status: HTMLElement;
+    list: HTMLElement;
+    form: HTMLFormElement;
+    select: HTMLSelectElement;
+    submit: HTMLButtonElement;
+    install: HTMLButtonElement;
+  }) {
+    let busy = false;
+    let version = 0;
+    let summary = '';
+
+    const setBusy = (value: boolean) => {
+      busy = value;
+      select.disabled = value;
+      submit.disabled = value;
+      list.querySelectorAll<HTMLButtonElement>('button').forEach((button) => { button.disabled = value; });
+    };
+
+    const makeEntry = (article: OfflineArticle) => {
+      const row = document.createElement('li');
+      row.className = 'offline-entry';
+
+      const link = document.createElement('a');
+      link.href = article.path;
+      link.textContent = article.title;
+
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'offline-button';
+      remove.textContent = '删除';
+      remove.setAttribute('aria-label', '删除「' + article.title + '」的离线版本');
+      remove.addEventListener('click', () => {
+        void performChange(
+          () => offlineRequest({ type: 'offline-remove', path: article.path }),
+          '正在删除…',
+          '已删除离线版本。',
+        ).then(() => {
+          if (!row.isConnected) (list.querySelector('a') ?? select).focus({ preventScroll: true });
+        });
+      });
+      row.append(link, remove);
+      return row;
+    };
+
+    const render = ({ articles, capacity }: Awaited<ReturnType<typeof offlineRequest>>) => {
+      list.replaceChildren(...articles.map(makeEntry));
+      list.hidden = articles.length === 0;
+      summary = articles.length ? '已离线保存 ' + articles.length + ' / ' + capacity + ' 篇文章。' : '这里还没有离线文章。';
+      const saved = new Set(articles.map((article) => article.path));
+      for (const option of select.options) {
+        option.dataset.saved = String(saved.has(option.value.replace(/\/$/, '')));
+      }
+      updateSaveLabel();
+      form.hidden = select.options.length <= 1;
+    };
+
+    const updateSaveLabel = () => {
+      submit.textContent = select.selectedOptions[0]?.dataset.saved === 'true' ? '更新离线版本' : '保存离线版本';
+    };
+
+    const reportError = (error: unknown) => {
+      status.textContent = error instanceof Error ? error.message : '离线功能暂时不可用，请刷新后重试。';
+    };
+
+    async function refresh() {
+      if (busy) return;
+      const currentVersion = ++version;
+      try {
+        const state = await offlineRequest({ type: 'offline-list' });
+        if (currentVersion !== version) return;
+        render(state);
+        status.textContent = summary;
+      } catch (error) {
+        if (currentVersion === version) reportError(error);
+      }
+    }
+
+    async function performChange(
+      request: () => ReturnType<typeof offlineRequest>, pending: string, done: string,
+    ) {
+      if (busy) return;
+      version += 1;
+      setBusy(true);
+      status.textContent = pending;
+      try {
+        render(await request());
+        status.textContent = done + summary;
+      } catch (error) {
+        reportError(error);
+      } finally {
+        setBusy(false);
+      }
+    }
+
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const post = select.selectedOptions[0];
+      if (!post?.value) return;
+      void performChange(
+        () => saveOfflineArticle(post.value, post.textContent ?? post.value),
+        '正在保存文章和本地配图…',
+        '已保存离线版本。',
+      );
+    });
+    select.addEventListener('change', updateSaveLabel);
+
+    const updateInstall = () => { install.hidden = !canInstallApp(); };
+    window.addEventListener(installPromptChanged, updateInstall);
+    install.addEventListener('click', () => {
+      void installApp().then((accepted) => {
+        if (accepted) status.textContent = '应用已添加。';
+      }, reportError);
+    });
+    updateInstall();
+
+    if (window.isSecureContext && 'serviceWorker' in navigator) {
+      navigator.serviceWorker.addEventListener('message', (event) => {
+        if (event.data?.type === 'offline-changed') void refresh();
+      });
+    }
+    window.addEventListener('pageshow', () => { if (panel.isConnected) void refresh(); });
+    void refresh();
+  }
+</script>
+
+<style>
+  .offline-panel {
+    padding: 24px 26px;
+  }
+
+  .offline-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 10px;
+  }
+
+  .offline-heading h2 {
+    margin: 0;
+    font-size: 1.3rem;
+  }
+
+  .offline-status {
+    margin: 0;
+    color: var(--text-secondary);
+  }
+
+  .offline-form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: 10px;
+    margin-top: 14px;
+  }
+
+  .offline-form[hidden] {
+    display: none;
+  }
+
+  .offline-field {
+    display: grid;
+    flex: 1 1 220px;
+    min-width: 0;
+    gap: 4px;
+    font-size: 0.875rem;
+    color: var(--text-secondary);
+  }
+
+  .offline-field select,
+  .offline-button,
+  .offline-list :global(.offline-button) {
+    min-height: 40px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    padding: 6px 10px;
+    background: var(--bg-surface);
+    color: var(--text-primary);
+    font: inherit;
+    font-size: 0.875rem;
+  }
+
+  .offline-field select {
+    width: 100%;
+    text-overflow: ellipsis;
+  }
+
+  .offline-button.offline-primary {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+  }
+
+  .offline-button:hover,
+  .offline-list :global(.offline-button:hover) {
+    background: var(--bg-surface-soft);
+  }
+
+  .offline-list {
+    padding: 0;
+    margin: 14px 0 0;
+    list-style: none;
+  }
+
+  .offline-list :global(.offline-entry) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-top: 10px;
+    margin-top: 10px;
+    border-top: 1px solid var(--border);
+  }
+
+  .offline-list :global(a) {
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
+  .offline-list :global(a:hover) {
+    color: var(--accent);
+  }
+
+  .offline-list :global(button) {
+    flex-shrink: 0;
+  }
+
+  @media (max-width: 640px) {
+    .offline-panel { padding: 18px; }
+    .offline-field select { font-size: 1rem; }
+  }
+</style>

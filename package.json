@@ -2,14 +2,22 @@
   "name": "finaleai-blog",
   "type": "module",
   "version": "1.0.0",
-  "description": "温暖柔和・生活手账风个人文章与图文网站 (finaleai.top)",
+  "description": "拾光手账 · 生活、光影与思考",
   "scripts": {
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
+    "test": "node --test",
     "astro": "astro"
   },
   "dependencies": {
-    "astro": "^5.7.10"
+    "@astrojs/sitemap": "3.7.7",
+    "astro": "^5.7.10",
+    "js-yaml": "^4.3.2",
+    "remark-gfm": "^4.0.1",
+    "remark-parse": "^11.0.0",
+    "remark-rehype": "^11.1.2",
+    "sharp": "^0.34.5",
+    "unified": "^11.0.5"
   }
 }

@@ -1,130 +1,80 @@
 ---
+import { localPath, sitePath } from '../utils/site-path';
 import { SITE_CONFIG } from '../site.config';
-
-const currentPath = Astro.url.pathname;
-
-function isActive(href: string): boolean {
-  if (href === '/') return currentPath === '/';
-  return currentPath === href || currentPath.startsWith(href + '/');
-}
+interface Props { section?: 'notes' | 'blog' }
+const current = Astro.props.section === 'notes' ? '/kb' : Astro.props.section === 'blog' ? '/archive' : localPath(Astro.url.pathname).replace(/\/$/, '') || '/';
+const links = SITE_CONFIG.nav.map(({ href, label }) => ({
+  href: sitePath(href), label, active: current === (href.replace(/\/$/, '') || '/'),
+}));
 ---
-
 <header class="site-header">
-  <div class="container header-inner">
-    <a href="/" class="brand" aria-label={SITE_CONFIG.title}>
-      <span class="brand-mark" aria-hidden="true">
-        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20" />
-          <path d="M9 7h6" />
-          <path d="M9 11h4" />
-        </svg>
-      </span>
-      <span class="brand-text">{SITE_CONFIG.title}</span>
+  <div class="header-inner">
+    <a class="brand" href={sitePath('/')} aria-label={SITE_CONFIG.title + '首页'}>
+      <img src={sitePath('/favicon.svg')} alt="" width="43" height="43" />
+      {SITE_CONFIG.author.name}
     </a>
-
     <nav class="site-nav" aria-label="主导航">
-      {SITE_CONFIG.nav.map((item) => (
-        <a
-          href={item.href}
-          class:list={['nav-link', { active: isActive(item.href) }]}
-          aria-current={isActive(item.href) ? 'page' : undefined}
-        >
-          {item.label}
-        </a>
+      {links.map(({href, label, active}) => (
+        <a href={href} aria-current={active ? 'page' : undefined}>{label}</a>
       ))}
     </nav>
-
     <div class="header-actions">
-      <button
-        type="button"
-        class="icon-btn search-trigger"
-        id="open-search-btn"
-        aria-label="搜索全站内容"
-        title="站内搜索 (Ctrl + K)"
-      >
-        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <circle cx="11" cy="11" r="7" />
-          <path d="m20 20-3.5-3.5" />
-        </svg>
-        <span class="search-label">搜索</span>
-        <kbd class="search-kbd">⌘K</kbd>
-      </button>
-
-      <button
-        type="button"
-        class="icon-btn theme-toggle"
-        id="theme-toggle-btn"
-        aria-label="切换浅色或深色模式"
-        title="切换明暗主题"
-      >
-        <svg class="icon-sun" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <circle cx="12" cy="12" r="4" />
-          <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
-        </svg>
-        <svg class="icon-moon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+      <button type="button" id="open-search-btn" aria-label="搜索全站内容" aria-haspopup="dialog" aria-controls="search-modal" title="搜索 (Ctrl / ⌘ + K)">
+        <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round">
+          <circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/>
         </svg>
       </button>
-
-      <button
-        type="button"
-        class="icon-btn mobile-menu-btn"
-        id="mobile-menu-btn"
-        aria-label="展开导航菜单"
-        aria-expanded="false"
-      >
-        <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <line x1="4" x2="20" y1="7" y2="7" />
-          <line x1="4" x2="20" y1="12" y2="12" />
-          <line x1="4" x2="20" y1="17" y2="17" />
+      <a class="reading" href={sitePath('/reading')} aria-label="我的阅读" aria-current={current === '/reading' ? 'page' : undefined} title="我的阅读">
+        <svg width="21" height="21" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round">
+          <path d="M5 5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16l-7-4.7L5 21Z"/>
+        </svg>
+        <span>我的阅读</span>
+      </a>
+      <button type="button" id="mobile-menu-btn" aria-expanded="false" aria-controls="mobile-nav" aria-label="展开导航菜单" hidden>
+        <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+          <path d="M3 6h18M3 12h18M3 18h18"/>
         </svg>
       </button>
     </div>
   </div>
-
-  <!-- 移动端折叠导航 -->
-  <nav class="mobile-nav" id="mobile-nav" aria-label="移动端导航" hidden>
-    <div class="container mobile-nav-inner">
-      {SITE_CONFIG.nav.map((item) => (
-        <a
-          href={item.href}
-          class:list={['mobile-nav-link', { active: isActive(item.href) }]}
-        >
-          {item.label}
-        </a>
-      ))}
-    </div>
+  <nav class="mobile-nav" id="mobile-nav" aria-label="移动端导航">
+    {links.map(({href, label, active}) => (
+      <a href={href} aria-current={active ? 'page' : undefined}>{label}</a>
+    ))}
+    <a href={sitePath('/reading')}>我的阅读</a>
   </nav>
 </header>
 
 <script is:inline>
-  (function () {
-    var toggleBtn = document.getElementById('theme-toggle-btn');
-    if (toggleBtn) {
-      toggleBtn.addEventListener('click', function () {
-        var current = document.documentElement.getAttribute('data-theme');
-        var next = current === 'dark' ? 'light' : 'dark';
-        document.documentElement.setAttribute('data-theme', next);
-        try {
-          localStorage.setItem('journal-theme', next);
-        } catch (e) {}
-      });
+  (() => {
+    const header = document.querySelector('.site-header');
+    const toggle = document.getElementById('mobile-menu-btn');
+    const nav = document.getElementById('mobile-nav');
+    const onScroll = () => header.classList.toggle('scrolled', window.scrollY > 18);
+    function setOpen(open) {
+      nav.hidden = !open;
+      toggle.setAttribute('aria-expanded', String(open));
+      toggle.setAttribute('aria-label', open ? '收起导航菜单' : '展开导航菜单');
+      header.classList.toggle('expanded', open);
     }
-
-    var menuBtn = document.getElementById('mobile-menu-btn');
-    var mobileNav = document.getElementById('mobile-nav');
-    if (menuBtn && mobileNav) {
-      menuBtn.addEventListener('click', function () {
-        var isHidden = mobileNav.hasAttribute('hidden');
-        if (isHidden) {
-          mobileNav.removeAttribute('hidden');
-          menuBtn.setAttribute('aria-expanded', 'true');
-        } else {
-          mobileNav.setAttribute('hidden', '');
-          menuBtn.setAttribute('aria-expanded', 'false');
-        }
-      });
-    }
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    setOpen(false);
+    toggle.hidden = false;
+    toggle.addEventListener('click', () => setOpen(nav.hidden));
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && !nav.hidden) {
+        setOpen(false);
+        toggle.focus();
+      }
+    });
+    document.addEventListener('click', (event) => {
+      if (!nav.hidden && !toggle.contains(event.target)) setOpen(false);
+    });
+    header.addEventListener('focusout', (event) => {
+      if (event.relatedTarget && !header.contains(event.relatedTarget)) setOpen(false);
+    });
+    window.matchMedia('(min-width: 901px)').addEventListener('change', () => setOpen(false));
   })();
 </script>
 
@@ -133,170 +83,71 @@ function isActive(href: string): boolean {
     position: sticky;
     top: 0;
     z-index: 40;
+    color: var(--ink);
     background: var(--bg-header);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
-    border-bottom: 1px solid var(--border);
+    box-shadow: 0 1px 0 var(--border);
+    backdrop-filter: blur(18px);
+    transition: background-color var(--transition), box-shadow var(--transition);
   }
-
+  :global(.is-home) .site-header:not(.scrolled, .expanded) {
+    background: transparent;
+    box-shadow: none;
+    backdrop-filter: none;
+  }
   .header-inner {
-    height: 66px;
-    display: flex;
+    height: var(--header-height);
+    width: min(88%, 1280px);
+    margin: auto;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
     align-items: center;
-    justify-content: space-between;
-    gap: 16px;
+    gap: 20px;
   }
-
-  .brand {
-    display: inline-flex;
-    align-items: center;
-    gap: 10px;
-    font-family: var(--font-serif);
-    font-size: 1.18rem;
-    font-weight: 700;
-    color: var(--text-primary);
-    flex-shrink: 0;
-  }
-
-  .brand-mark {
-    width: 34px;
-    height: 34px;
-    border-radius: 10px;
-    background: var(--accent-soft);
-    color: var(--accent);
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    border: 1px solid rgba(196, 99, 62, 0.18);
-  }
-
-  .site-nav {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-  }
-
-  .nav-link {
-    padding: 7px 14px;
-    border-radius: var(--radius-pill);
-    font-size: 0.94rem;
-    color: var(--text-secondary);
-    transition: all var(--transition);
-  }
-
-  .nav-link:hover {
-    color: var(--text-primary);
-    background: var(--bg-surface-soft);
-  }
-
-  .nav-link.active {
-    color: var(--accent);
-    background: var(--accent-soft);
-    font-weight: 500;
-  }
-
-  .header-actions {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-
-  .icon-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    height: 36px;
-    padding: 0 10px;
-    border-radius: var(--radius-pill);
-    border: 1px solid var(--border);
-    background: var(--bg-surface);
-    color: var(--text-secondary);
-    transition: all var(--transition);
-  }
-
-  .icon-btn:hover {
-    border-color: var(--border-strong);
-    color: var(--accent);
-    background: var(--bg-surface-hover);
-  }
-
-  .search-trigger {
-    padding: 0 12px;
-    font-size: 0.86rem;
-  }
-
-  .search-kbd {
-    font-family: var(--font-mono);
-    font-size: 0.72rem;
-    padding: 1px 6px;
+  .brand, .site-nav, .header-actions, .header-actions > * { display: flex; align-items: center; }
+  .brand { gap: 8px; justify-self: start; font: 700 1.9rem/1 Georgia, 'Times New Roman', serif; letter-spacing: -.04em; }
+  .brand img { transition: transform .45s ease; }
+  .brand:hover img { transform: rotate(-16deg); }
+  .site-nav { gap: clamp(24px, 3vw, 46px); }
+  .site-nav a { position: relative; padding: 10px 0; font-weight: 500; }
+  .site-nav a::after {
+    content: '';
+    position: absolute;
+    bottom: 2px;
+    left: calc(50% - 11px);
+    width: 22px;
+    height: 3px;
     border-radius: 6px;
-    background: var(--bg-surface-soft);
-    color: var(--text-muted);
-    border: 1px solid var(--border);
+    background: var(--accent);
+    transform: scaleX(0);
+    transition: transform var(--transition);
   }
-
-  .theme-toggle {
-    width: 36px;
-    padding: 0;
-  }
-
-  :global([data-theme='light']) .icon-sun {
-    display: none;
-  }
-
-  :global([data-theme='dark']) .icon-moon {
-    display: none;
-  }
-
-  .mobile-menu-btn {
-    display: none;
-    width: 36px;
-    padding: 0;
-  }
-
-  .mobile-nav {
-    border-top: 1px dashed var(--border);
-    background: var(--bg-surface);
-  }
-
-  .mobile-nav-inner {
-    display: flex;
-    flex-direction: column;
-    padding: 12px 22px 16px;
-    gap: 4px;
-  }
-
-  .mobile-nav-link {
-    padding: 10px 14px;
-    border-radius: var(--radius-sm);
-    color: var(--text-secondary);
-    font-size: 0.96rem;
-  }
-
-  .mobile-nav-link.active {
-    background: var(--accent-soft);
-    color: var(--accent);
-    font-weight: 500;
-  }
-
-  @media (max-width: 768px) {
-    .site-nav {
-      display: none;
+  .site-nav a[aria-current], .reading[aria-current] { color: var(--accent); font-weight: 700; }
+  .site-nav a[aria-current]::after, .site-nav a:hover::after { transform: scaleX(1); }
+  .header-actions { justify-self: end; gap: 10px; }
+  .header-actions > * { color: inherit; min-height: 42px; justify-content: center; }
+  .header-actions button { width: 42px; padding: 0; border: none; background: transparent; }
+  .reading { gap: 8px; font-size: .94rem; font-weight: 500; }
+  .reading::before { content: ''; height: 18px; margin-right: 13px; border-left: 1px solid #284f7d50; }
+  a:hover, .header-actions > *:hover { color: var(--accent); }
+  #mobile-menu-btn, .mobile-nav { display: none; }
+  @media (max-width: 900px) {
+    .header-inner { display: flex; justify-content: space-between; width: 92%; }
+    .brand { font-size: 1.55rem; gap: 5px; }
+    .brand img { width: 36px; }
+    .site-nav, .reading::before, .reading span { display: none; }
+    .header-actions { gap: 0; }
+    .reading { width: 42px; }
+    #mobile-menu-btn { display: flex; }
+    .mobile-nav {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      padding: 8px 4% 18px;
+      background: var(--bg-surface);
+      box-shadow: var(--shadow-md);
+      position: absolute;
+      inset: 100% 0 auto;
     }
-
-    .mobile-menu-btn {
-      display: inline-flex;
-    }
-
-    .search-label,
-    .search-kbd {
-      display: none;
-    }
-
-    .search-trigger {
-      width: 36px;
-      padding: 0;
-    }
+    .mobile-nav a { padding: 10px 16px; border-radius: var(--radius-sm); }
+    .mobile-nav a[aria-current] { background: var(--accent-soft); color: var(--accent); }
   }
 </style>

@@ -1,0 +1,198 @@
+<section class="reading-backup journal-card" id="reading-backup" data-reading-backup aria-labelledby="reading-backup-heading" hidden>
+  <h2 id="reading-backup-heading">阅读数据备份</h2>
+  <p id="backup-description">将文章收藏、阅读进度和私人笔记下载为 JSON 文件，可以在另一个浏览器里恢复。</p>
+
+  <div class="backup-actions">
+    <button type="button" class="backup-button backup-primary" data-backup-download>下载备份</button>
+    <label class="backup-button backup-picker">
+      <span>选择备份文件</span>
+      <input type="file" class="sr-only" accept=".json,application/json" aria-describedby="backup-description" data-backup-file />
+    </label>
+  </div>
+
+  <div class="backup-confirmation" data-backup-confirmation hidden>
+    <p class="backup-summary" id="backup-summary" data-backup-summary></p>
+    <p id="backup-merge-description">收藏会合并去重，阅读进度保留读得较远的记录，笔记保留最近修改的版本。</p>
+    <div class="backup-actions">
+      <button type="button" class="backup-button backup-primary" aria-describedby="backup-summary backup-merge-description" data-backup-import>合并并恢复</button>
+      <button type="button" class="backup-button" data-backup-cancel>取消</button>
+    </div>
+  </div>
+
+  <p class="backup-feedback" role="status" aria-atomic="true" data-backup-feedback></p>
+</section>
+
+<script>
+  import { bookmarksChanged } from '../utils/reading';
+  import {
+    backupFileLimit,
+    createReadingBackup,
+    parseReadingBackup,
+    readingDataChanged,
+    ReadingBackupError,
+    restoreReadingBackup,
+  } from '../utils/reading-backup';
+
+  const panel = document.querySelector<HTMLElement>('[data-reading-backup]');
+  const download = panel?.querySelector<HTMLButtonElement>('[data-backup-download]');
+  const fileInput = panel?.querySelector<HTMLInputElement>('[data-backup-file]');
+  const confirmation = panel?.querySelector<HTMLElement>('[data-backup-confirmation]');
+  const summary = panel?.querySelector<HTMLElement>('[data-backup-summary]');
+  const confirm = panel?.querySelector<HTMLButtonElement>('[data-backup-import]');
+  const cancel = panel?.querySelector<HTMLButtonElement>('[data-backup-cancel]');
+  const feedback = panel?.querySelector<HTMLElement>('[data-backup-feedback]');
+
+  const errors: Record<ReadingBackupError['code'], string> = {
+    'invalid-file': '无法读取这份备份。请选择从本站导出的 JSON 文件。',
+    'unsupported-version': '本站当前版本无法恢复这份备份文件。',
+    'local-data': '浏览器里的阅读数据格式异常，操作已停止。',
+    'storage': '浏览器存储不可用，操作未完成。',
+    'storage-full': '浏览器存储空间不足，恢复操作已撤回。',
+    'rollback': '恢复时浏览器存储发生错误，可能已保存部分数据。请重新打开「我的阅读」查看。',
+  };
+
+  if (panel && download && fileInput && confirmation && summary && confirm && cancel && feedback) {
+    let pending: ReturnType<typeof parseReadingBackup> | undefined;
+    let fileRequest = 0;
+
+    const report = (message: string, error = false) => {
+      feedback.dataset.error = String(error);
+      feedback.textContent = message;
+    };
+
+    const reportError = (cause: unknown, fallback: string) => {
+      report(cause instanceof ReadingBackupError ? errors[cause.code] : fallback, true);
+    };
+
+    const closeConfirmation = () => {
+      pending = undefined;
+      summary.textContent = '';
+      confirmation.hidden = true;
+    };
+
+    download.addEventListener('click', () => {
+      try {
+        const backup = createReadingBackup(window.localStorage);
+        const blob = new Blob([JSON.stringify(backup, null, 2), '\n'], { type: 'application/json' });
+        if (blob.size > backupFileLimit) {
+          report('备份超过 10 MB，无法生成可恢复的文件。', true);
+          return;
+        }
+
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `shiguang-reading-backup-${backup.exportedAt.slice(0, 10)}.json`;
+        document.body.append(link);
+        link.click();
+        link.remove();
+        window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
+        report('已生成备份文件。');
+      } catch (cause) {
+        reportError(cause, '无法创建备份。请检查浏览器存储后重试。');
+      }
+    });
+
+    fileInput.addEventListener('change', async () => {
+      const file = fileInput.files?.[0];
+      if (!file) return;
+
+      const request = ++fileRequest;
+      fileInput.value = '';
+      closeConfirmation();
+      if (file.size > backupFileLimit) {
+        report('备份文件超过 10 MB。请选择更小的文件。', true);
+        return;
+      }
+
+      report('正在读取备份文件。');
+      try {
+        const backup = parseReadingBackup(await file.text());
+        if (request !== fileRequest) return;
+
+        pending = backup;
+        const { bookmarks, progress, notes } = backup.data;
+        summary.textContent = `${file.name} · 文章收藏 ${new Set(bookmarks).size} 项 · 阅读进度 ${Object.keys(progress).length} 项 · 笔记 ${Object.keys(notes).length} 篇`;
+        confirmation.hidden = false;
+        report('备份已读取，可以确认恢复。');
+        if (document.activeElement === fileInput) confirm.focus();
+      } catch (cause) {
+        if (request === fileRequest) reportError(cause, '无法读取备份文件。请重新选择。');
+      }
+    });
+
+    cancel.addEventListener('click', () => {
+      closeConfirmation();
+      report('已取消恢复。');
+      fileInput.focus();
+    });
+
+    confirm.addEventListener('click', () => {
+      if (!pending) return;
+
+      try {
+        const changed = restoreReadingBackup(window.localStorage, pending);
+        closeConfirmation();
+        window.dispatchEvent(new Event(bookmarksChanged));
+        window.dispatchEvent(new Event(readingDataChanged));
+        report(changed ? '阅读数据已合并并恢复。' : '此浏览器已保有这份备份里的阅读数据。');
+        fileInput.focus();
+      } catch (cause) {
+        reportError(cause, '无法恢复备份。请检查浏览器存储后重试。');
+      }
+    });
+
+    panel.hidden = false;
+  }
+</script>
+
+<style>
+  .reading-backup { padding: 24px 26px; }
+  .reading-backup h2 { font-size: 1.3rem; margin-bottom: 10px; }
+  .reading-backup p { color: var(--text-secondary); margin: 0; }
+
+  .backup-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px 12px;
+    margin-top: 14px;
+  }
+
+  .backup-button {
+    display: inline-flex;
+    position: relative;
+    align-items: center;
+    min-height: 42px;
+    padding: 6px 12px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    background: var(--bg-surface);
+    color: var(--text-primary);
+    font: inherit;
+    font-size: 0.875rem;
+    line-height: 1.4;
+    cursor: pointer;
+  }
+
+  .backup-primary { background: var(--accent-soft); }
+  .backup-button:hover { border-color: var(--accent); }
+  .backup-button:focus-visible, .backup-picker:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  .backup-confirmation {
+    margin-top: 16px;
+    padding: 14px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--bg-surface-soft);
+  }
+
+  p.backup-summary { font-weight: 600; color: var(--text-primary); overflow-wrap: anywhere; }
+  .backup-summary + p { margin-top: 4px; font-size: 0.875rem; }
+  p.backup-feedback:not(:empty) { margin-top: 12px; }
+  p.backup-feedback[data-error='true'] { color: var(--accent-hover); }
+
+  @media (max-width: 640px) {
+    .reading-backup { padding: 18px; }
+  }
+</style>

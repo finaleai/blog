@@ -1,9 +1,15 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
-  <rect width="64" height="64" rx="16" fill="#FAF6F0"/>
-  <rect x="14" y="10" width="36" height="44" rx="6" fill="#FFFDF9" stroke="#C4633E" stroke-width="3"/>
-  <path d="M21 10V54" stroke="#E5CFC0" stroke-width="2.5"/>
-  <path d="M27 23H42" stroke="#C4633E" stroke-width="3" stroke-linecap="round"/>
-  <path d="M27 32H39" stroke="#B87B4B" stroke-width="2.5" stroke-linecap="round"/>
-  <path d="M27 40H35" stroke="#D4B59E" stroke-width="2.5" stroke-linecap="round"/>
-  <circle cx="44" cy="44" r="5" fill="#C4633E"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 60" fill="none">
+  <defs>
+    <linearGradient id="sea" x1="15" y1="15" x2="42" y2="47" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#6db5ff"/><stop offset="1" stop-color="#254eaf"/>
+    </linearGradient>
+    <mask id="gap">
+      <circle cx="29" cy="31" r="19.5" fill="white"/>
+      <path d="M5 46Q19 51 54 19" stroke="black" stroke-width="7"/>
+    </mask>
+  </defs>
+  <path d="M11 33C-16 59 32 47 54 19Q60 10 45 16" stroke="#2753ab" stroke-width="2.8" stroke-linecap="round"/>
+  <circle cx="29" cy="31" r="20" fill="url(#sea)" mask="url(#gap)"/>
+  <path d="M23 17Q24 25 31 26Q24 27 23 35Q22 27 15 26Q22 25 23 17Z" fill="white"/>
+  <path d="M44 2Q45 10 52 11Q45 12 44 20Q43 12 36 11Q43 10 44 2Z" fill="#f6b450"/>
 </svg>

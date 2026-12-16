@@ -1,163 +1,85 @@
 ---
+import { sitePath } from '../utils/site-path';
 import { estimateReadingTime, formatDateShort, type PostEntry } from '../utils/posts';
-
-interface Props {
-  post: PostEntry;
-}
-
+import BookmarkButton from './BookmarkButton.astro';
+interface Props { post: PostEntry }
 const { post } = Astro.props;
-const { title, description, pubDate, cover, coverAlt, category, tags, pinned } = post.data;
+const { title, pubDate, category, cover, coverAlt, pinned, description } = post.data;
+const thumbnail = cover?.replace(/^\/images\/cover-(journal|roxy|walk)\.webp$/, '/images/card-$1.webp');
 const { minutes } = estimateReadingTime(post.body);
-const hasCover = Boolean(cover);
 ---
-
-<article class:list={['post-card journal-card journal-card-interactive', { 'no-cover': !hasCover }]}>
-  <a href={`/posts/${post.id}`} class="post-card-link">
-    <div class="post-card-body">
-      <div class="post-meta">
-        {pinned && <span class="pin-badge">置顶</span>}
-        <span class="category-badge">{category}</span>
-        <time datetime={pubDate.toISOString()}>{formatDateShort(pubDate)}</time>
-        <span class="meta-sep">·</span>
-        <span>约 {minutes} 分钟阅读</span>
-      </div>
-
-      <h2 class="post-title">{title}</h2>
-      <p class="post-excerpt">{description}</p>
-
-      {tags.length > 0 && (
-        <div class="post-tags">
-          {tags.slice(0, 4).map((tag) => (
-            <span class="mini-tag">#{tag}</span>
-          ))}
-        </div>
-      )}
+<article class="post-card">
+  <a class="post-card-link" href={sitePath('/posts/' + post.id)}>
+    <div class="post-art">
+      <img src={sitePath(thumbnail || '/images/observatory.webp')} alt={coverAlt || ''} loading="eager" decoding="async" />
+      <span class="category">
+        {pinned && (
+          <svg aria-label="置顶" role="img" width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M9 3h12v3l-2 1-1 6 3 3v2H3v-2l3-3-1-6-2-1V3ZM11 19h2v4h-2z" transform="translate(0 -1) rotate(35 12 12)"/>
+          </svg>
+        )}
+        {category}
+      </span>
     </div>
-
-    {hasCover && (
-      <div class="post-card-thumb">
-        <img src={cover} alt={coverAlt || title} loading="lazy" />
+    <div class="card-copy">
+      <div class="post-meta">
+        <time datetime={pubDate.toISOString()}>{formatDateShort(pubDate)}</time>
+        <span>{minutes} 分钟阅读</span>
       </div>
-    )}
+      <h3>{title}</h3>
+      <p>{description}</p>
+    </div>
   </a>
+  <div class="save"><BookmarkButton postId={post.id} variant="icon" /></div>
 </article>
 
 <style>
   .post-card {
-    overflow: hidden;
-  }
-
-  .post-card-link {
-    display: grid;
-    grid-template-columns: 1fr 228px;
-    gap: 24px;
-    align-items: center;
-    padding: 24px 26px;
-  }
-
-  .post-card.no-cover .post-card-link {
-    grid-template-columns: 1fr;
-  }
-
-  .post-card-body {
-    min-width: 0;
-  }
-
-  .post-meta {
     display: flex;
+    position: relative;
+    overflow: hidden;
+    border-radius: var(--radius-md);
+    background: var(--bg-surface);
+    box-shadow: 0 5px 22px rgb(48 83 126 / 7%), 0 0 0 1px rgb(69 117 169 / 7%);
+    transition: transform var(--transition), box-shadow var(--transition);
+  }
+  .post-card:hover { transform: translateY(-4px); box-shadow: var(--shadow-md); }
+  .post-card-link { width: 100%; border-radius: inherit; }
+  .post-card-link:focus-visible { outline-offset: -3px; }
+  .post-art { position: relative; aspect-ratio: 1.86; background: var(--bg-surface-soft); overflow: hidden; }
+  .post-art img { width: 100%; height: 100%; object-fit: cover; transition: transform .6s ease; }
+  .post-card-link:hover img { transform: scale(1.04); }
+  .category {
+    position: absolute;
+    left: 16px;
+    top: 15px;
+    display: inline-flex;
     align-items: center;
-    flex-wrap: wrap;
-    gap: 8px;
-    font-size: 0.82rem;
-    color: var(--text-muted);
-    margin-bottom: 10px;
-  }
-
-  .pin-badge {
-    font-size: 0.74rem;
-    font-weight: 600;
-    padding: 2px 8px;
+    gap: 5px;
+    padding: 5px 12px;
+    color: var(--ink);
+    background: #fffffff0;
+    box-shadow: var(--shadow-sm);
     border-radius: var(--radius-pill);
-    background: var(--accent);
-    color: #fffdf9;
+    font-size: .8rem;
+    font-weight: 500;
+    line-height: 1.45;
   }
-
-  .meta-sep {
-    opacity: 0.5;
-  }
-
-  .post-title {
-    font-size: 1.34rem;
-    margin: 0 0 9px;
-    color: var(--text-primary);
-    transition: color var(--transition);
-  }
-
-  .post-card:hover .post-title {
-    color: var(--accent);
-  }
-
-  .post-excerpt {
-    margin: 0 0 14px;
-    color: var(--text-secondary);
-    font-size: 0.94rem;
-    line-height: 1.72;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-  }
-
-  .post-tags {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-
-  .mini-tag {
-    font-size: 0.78rem;
-    color: var(--text-muted);
-    background: var(--bg-surface-soft);
-    padding: 2px 9px;
-    border-radius: var(--radius-pill);
-  }
-
-  .post-card-thumb {
-    width: 228px;
-    aspect-ratio: 16 / 11;
-    border-radius: 12px;
-    overflow: hidden;
-    border: 1px solid var(--border);
-    background: var(--bg-surface-soft);
-    flex-shrink: 0;
-  }
-
-  .post-card-thumb img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
-  }
-
-  .post-card:hover .post-card-thumb img {
-    transform: scale(1.04);
-  }
-
-  @media (max-width: 700px) {
-    .post-card-link {
-      grid-template-columns: 1fr;
-      gap: 16px;
-      padding: 20px;
-    }
-
-    .post-card-thumb {
-      order: -1;
-      width: 100%;
-      aspect-ratio: 16 / 9;
-    }
-
-    .post-title {
-      font-size: 1.2rem;
-    }
+  .category svg { color: var(--accent); }
+  .card-copy { padding: 20px 22px 24px; }
+  .post-meta { display: flex; flex-wrap: wrap; align-items: center; padding-right: 24px; gap: 6px 12px; font-size: .82rem; color: var(--text-muted); }
+  .post-meta span::before { content: ''; display: inline-block; margin-right: 12px; height: 10px; border-left: 1px solid var(--border-strong); }
+  h3 { font: 650 1.24rem/1.55 var(--font-sans); margin: 11px 0 9px; transition: color var(--transition); }
+  .post-card-link:hover h3 { color: var(--accent); }
+  .card-copy p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; color: var(--text-secondary); font-size: .94rem; line-height: 1.78; margin: 0; }
+  .save { position: absolute; top: 0; right: 10px; margin-top: calc(100% / 1.86 + 11px); }
+  .save :global(.bookmark-button) { border: none; background-color: transparent; }
+  .save :global(.bookmark-button:hover) { background-color: var(--accent-soft); }
+  @media (min-width: 721px) and (max-width: 980px) {
+    h3 { font-size: 1.1rem; }
+    .card-copy { padding-inline: 15px; }
+    .post-meta { font-size: .76rem; gap: 5px; }
+    .post-meta span::before { margin-right: 5px; }
+    .save { right: 4px; }
   }
 </style>

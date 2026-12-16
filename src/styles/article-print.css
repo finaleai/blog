@@ -1,0 +1,57 @@
+@media print {
+  @page { margin: 17mm 18mm; }
+
+  body:has(.article-main) {
+    display: block;
+    background: #fff;
+    color: #111;
+  }
+
+  body:has(.article-main) :is(
+    .site-header, .site-footer, .skip-link, .reading-progress-track, .article-top-nav, .article-tags,
+    .reader-toolbar, .mobile-toc, .toc-sidebar, #article-notes, .post-pager, .related-posts, .article-main > .dashed-divider
+  ) { display: none !important; }
+
+  body:has(.article-main) :is(.main-content, .container, .container-wide, .article-layout, .article-main) {
+    display: block;
+    width: auto;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .article-main {
+    --text-primary: #111;
+    --text-secondary: #333;
+    --text-muted: #383838;
+    --accent: #333;
+    --bg-surface-soft: #f4f4f4;
+    --border: #bbb;
+    --border-strong: #aaa;
+    border: 0;
+    box-shadow: none;
+    background: #fff;
+  }
+
+  .article-main .article-title { font-size: 23pt; }
+  .article-main .article-desc { font-size: 12pt; }
+  .article-main .article-meta { font-size: 9pt; }
+  .article-main .prose { font-size: 11pt !important; line-height: 1.55; }
+  .article-main :is(h1, h2, h3, h4, h5, h6) { break-after: avoid-page; }
+  .article-main :is(.article-cover, img, blockquote, tr) { break-inside: avoid-page; }
+  .article-main :is(p, li) { orphans: 3; widows: 3; }
+  .article-main .article-cover img { max-height: 95mm; object-fit: contain; }
+  .article-main .prose img { box-shadow: none; max-height: 120mm; object-fit: contain; }
+  .article-main .prose .lightbox-trigger { cursor: default; }
+
+  .article-main .prose pre {
+    background: #f4f4f4 !important;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .article-main .prose .astro-code, .article-main .prose .astro-code span {
+    color: #111 !important;
+    background-color: transparent !important;
+  }
+}

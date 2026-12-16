@@ -1,0 +1,72 @@
+---
+import { sitePath } from '../utils/site-path';
+import type { PostEntry } from '../utils/posts';
+
+interface Props { posts: PostEntry[] }
+const { posts } = Astro.props;
+---
+
+<aside class="continue-card journal-card" aria-label="继续阅读" data-continue-reading hidden>
+  <div class="continue-info">
+    <span class="continue-label">继续阅读</span>
+    <a data-resume-link></a>
+  </div>
+  <div class="continue-progress">
+    <progress max="100" value="0" aria-label="已读进度"></progress>
+    <span data-resume-label></span>
+  </div>
+  {posts.map((post) => (
+    <template data-resume-id={post.id} data-resume-title={post.data.title} data-resume-url={sitePath(`/posts/${post.id}?resume=1`)}></template>
+  ))}
+</aside>
+
+<script>
+  import { getReadingProgress } from '../utils/reading';
+
+  const card = document.querySelector<HTMLElement>('[data-continue-reading]');
+  if (card) {
+    const posts = new Map([...card.querySelectorAll<HTMLTemplateElement>('[data-resume-id]')].map((item) => [item.dataset.resumeId, item.dataset]));
+    const link = card.querySelector<HTMLAnchorElement>('[data-resume-link]');
+    const label = card.querySelector('[data-resume-label]');
+    const meter = card.querySelector<HTMLProgressElement>('progress');
+
+    const refresh = () => {
+      const recent = [...getReadingProgress()].filter(([id, progress]) => posts.has(id) && progress.percent < 100);
+      recent.sort((a, b) => b[1].updatedAt - a[1].updatedAt);
+      const first = recent[0];
+      const item = first && posts.get(first[0]);
+      if (!item?.resumeTitle || !item.resumeUrl || !link || !meter || !label) {
+        card.hidden = true;
+        return;
+      }
+      link.href = item.resumeUrl;
+      link.textContent = item.resumeTitle;
+      meter.value = first[1].percent;
+      label.textContent = `已读 ${Math.min(99, Math.ceil(first[1].percent))}%`;
+      card.hidden = false;
+    };
+
+    window.addEventListener('pageshow', refresh);
+    window.addEventListener('storage', refresh);
+    refresh();
+  }
+</script>
+
+<style>
+  .continue-card {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px 22px;
+    padding: 14px 22px;
+    margin-bottom: 28px;
+  }
+
+  .continue-info { display: grid; gap: 0; }
+  .continue-info a { color: var(--text-primary); font-weight: 600; }
+  .continue-info a:hover { color: var(--accent); }
+  .continue-label { color: var(--accent); font-size: 0.875rem; }
+  .continue-progress { display: flex; color: var(--text-muted); gap: 8px; align-items: center; font-size: 0.875rem; }
+  progress { width: 90px; accent-color: var(--accent); }
+</style>

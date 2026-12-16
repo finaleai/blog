@@ -1,8 +1,19 @@
-<!-- 全站本地即时搜索弹窗（支持 Ctrl/Cmd + K 唤起） -->
-<div class="search-backdrop" id="search-modal" role="dialog" aria-modal="true" aria-label="站内搜索" hidden>
-  <div class="search-panel journal-card">
+---
+import type { SearchType } from '../utils/site-search';
+
+const scopes: { value: SearchType | ''; label: string }[] = [
+  { value: '', label: '全部' },
+  { value: 'notes', label: '笔记' },
+  { value: 'blog', label: '博客' },
+  { value: 'moment', label: '随记' },
+];
+---
+
+<dialog class="search-dialog journal-card" id="search-modal" aria-labelledby="search-heading">
+  <h2 class="sr-only" id="search-heading">站内搜索</h2>
+  <div class="search-panel">
     <div class="search-input-wrap">
-      <svg class="search-icon" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <svg class="search-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
         <circle cx="11" cy="11" r="7" />
         <path d="m20 20-3.5-3.5" />
       </svg>
@@ -10,261 +21,309 @@
         type="search"
         id="search-input"
         class="search-input"
-        placeholder="搜索文章标题、标签、正文或碎碎念..."
+        aria-label="搜索关键词"
+        aria-controls="search-results"
+        placeholder="搜索笔记、博客和随记"
         autocomplete="off"
+        enterkeyhint="search"
+        maxlength="160"
+        autofocus
       />
-      <button type="button" class="search-close" id="close-search-btn" aria-label="关闭搜索">ESC</button>
+      <button type="button" class="search-close" id="close-search-btn" aria-label="关闭搜索">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+          <path d="m6 6 12 12M18 6 6 18" />
+        </svg>
+      </button>
     </div>
 
-    <div class="search-results" id="search-results">
-      <div class="search-hint">输入关键词即可实时查找站内文章与碎碎念，无需联网搜索。</div>
+    <div class="search-scopes" role="group" aria-label="搜索范围">
+      {scopes.map(({ value, label }) => (
+        <button type="button" class="tag-pill" data-search-scope={value} aria-pressed={value === ''}>{label}</button>
+      ))}
+    </div>
+
+    <div class="search-body" id="search-body">
+      <p class="search-status" id="search-status" role="status"></p>
+      <ul class="search-results" id="search-results" aria-label="搜索结果"></ul>
+      <button class="search-more" type="button" id="search-more" hidden>显示更多</button>
+      <button class="search-more" type="button" id="search-retry" hidden>重新加载</button>
     </div>
 
     <div class="search-footer">
       <span><kbd>↑</kbd> <kbd>↓</kbd> 选择</span>
       <span><kbd>Enter</kbd> 打开</span>
-      <span><kbd>ESC</kbd> 关闭</span>
+      <span><kbd>Esc</kbd> 关闭</span>
     </div>
   </div>
-</div>
+</dialog>
 
-<script is:inline>
-  (function () {
-    var modal = document.getElementById('search-modal');
-    var input = document.getElementById('search-input');
-    var resultsEl = document.getElementById('search-results');
-    var openBtn = document.getElementById('open-search-btn');
-    var closeBtn = document.getElementById('close-search-btn');
-    var indexCache = null;
-    var activeIdx = -1;
-    var currentItems = [];
+<script>
+  import { sitePath } from '../utils/site-path';
+  import { findSearchEntries, getSearchSnippet, getSearchTerms, normalizeForDisplay, normalizeSearchText, prepareSearchEntries } from '../utils/site-search';
+  import type { SearchEntry, SearchType } from '../utils/site-search';
 
-    function escapeHtml(str) {
-      return String(str)
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
+  const modal = document.querySelector<HTMLDialogElement>('#search-modal');
+  const input = document.querySelector<HTMLInputElement>('#search-input');
+  const results = document.getElementById('search-results');
+  const body = document.getElementById('search-body');
+  const status = document.getElementById('search-status');
+  const more = document.querySelector<HTMLButtonElement>('#search-more');
+  const retry = document.querySelector<HTMLButtonElement>('#search-retry');
+  const close = document.querySelector<HTMLButtonElement>('#close-search-btn');
+
+  if (modal && input && results && body && status && more && retry && close) {
+    initSearch(modal, input, results, body, status, more, retry, close);
+  }
+
+  function initSearch(
+    modal: HTMLDialogElement,
+    input: HTMLInputElement,
+    results: HTMLElement,
+    body: HTMLElement,
+    status: HTMLElement,
+    more: HTMLButtonElement,
+    retry: HTMLButtonElement,
+    close: HTMLButtonElement,
+  ) {
+    const scopeButtons = [...modal.querySelectorAll<HTMLButtonElement>('[data-search-scope]')];
+    const pageSize = 8;
+    let index: ReturnType<typeof prepareSearchEntries> | undefined;
+    let isLoading = false;
+    let loadFailed = false;
+    let scope: SearchType | '' = '';
+    let limit = pageSize;
+    let trigger: HTMLElement | null = null;
+
+    function makeResult(entry: SearchEntry, terms: string[]) {
+      const result = document.createElement('li');
+      const link = document.createElement('a');
+      link.className = 'search-item';
+      link.href = entry.url;
+
+      const top = document.createElement('span');
+      top.className = 'search-result-top';
+      const badge = document.createElement('span');
+      badge.className = 'search-result-badge';
+      badge.textContent = entry.type === 'moment' ? entry.category : (entry.type === 'notes' ? '笔记' : '博客') + ' / ' + entry.category;
+      const title = document.createElement('span');
+      title.className = 'search-result-title';
+      highlight(title, entry.title, terms);
+      top.append(badge, title);
+
+      const detail = document.createElement('span');
+      detail.className = 'search-result-detail';
+      const snippet = getSearchSnippet(entry, terms);
+      const matchedTags = entry.tags
+        .filter((tag) => terms.some((term) => normalizeSearchText(tag).includes(term)))
+        .map((tag) => '#' + tag)
+        .join(' ');
+      highlight(detail, [matchedTags, snippet].filter(Boolean).join(' · '), terms);
+
+      const date = document.createElement('span');
+      date.className = 'search-result-date';
+      date.textContent = entry.date;
+
+      link.append(top, detail, date);
+      result.append(link);
+      return result;
     }
 
-    function highlight(text, query) {
-      var safe = escapeHtml(text);
-      if (!query) return safe;
-      var escapedQuery = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      var re = new RegExp('(' + escapedQuery + ')', 'gi');
-      return safe.replace(re, '<mark>$1</mark>');
-    }
+    function render() {
+      const terms = getSearchTerms(input.value);
+      results.setAttribute('aria-busy', String(isLoading));
+      retry.hidden = !loadFailed;
 
-    function loadIndex() {
-      if (indexCache) return Promise.resolve(indexCache);
-      return fetch('/search-index.json')
-        .then(function (r) { return r.json(); })
-        .then(function (data) {
-          indexCache = data;
-          return data;
-        })
-        .catch(function () {
-          return [];
-        });
-    }
-
-    function openModal() {
-      if (!modal) return;
-      modal.removeAttribute('hidden');
-      document.body.style.overflow = 'hidden';
-      loadIndex().then(function () {
-        if (input && input.value.trim()) {
-          performSearch(input.value);
-        }
-      });
-      setTimeout(function () {
-        if (input) input.focus();
-      }, 30);
-    }
-
-    function closeModal() {
-      if (!modal) return;
-      modal.setAttribute('hidden', '');
-      document.body.style.overflow = '';
-    }
-
-    function makeSnippet(content, query) {
-      if (!content) return '';
-      var lower = content.toLowerCase();
-      var idx = lower.indexOf(query.toLowerCase());
-      if (idx === -1) return content.slice(0, 90) + (content.length > 90 ? '…' : '');
-      var start = Math.max(0, idx - 24);
-      var end = Math.min(content.length, idx + query.length + 66);
-      return (start > 0 ? '…' : '') + content.slice(start, end) + (end < content.length ? '…' : '');
-    }
-
-    function renderResults(items, query) {
-      currentItems = items;
-      activeIdx = items.length > 0 ? 0 : -1;
-      if (!resultsEl) return;
-
-      if (!query.trim()) {
-        resultsEl.innerHTML = '<div class="search-hint">输入关键词即可实时查找站内文章与碎碎念，无需联网搜索。</div>';
+      if (!index) {
+        status.textContent = loadFailed ? '搜索索引加载失败，请重试。' : '正在加载搜索索引…';
+        results.replaceChildren();
+        more.hidden = true;
         return;
       }
 
-      if (items.length === 0) {
-        resultsEl.innerHTML = '<div class="search-hint">没有找到与「' + escapeHtml(query) + '」相关的内容，试试换个关键词吧。</div>';
-        return;
+      const matches = findSearchEntries(index, terms, scope);
+      results.replaceChildren(...matches.slice(0, limit).map((entry) => makeResult(entry, terms)));
+      more.hidden = matches.length <= limit;
+
+      if (terms.length) {
+        status.textContent = matches.length ? '找到 ' + matches.length + ' 条结果' : '没有找到匹配内容。换个关键词或搜索范围试试。';
+      } else if (input.value.trim()) {
+        status.textContent = '请输入文字或数字进行搜索。';
+        results.replaceChildren();
+        more.hidden = true;
+      } else {
+        status.textContent = matches.length ? '最近更新' : '这个栏目暂时没有内容。';
+      }
+    }
+
+    async function loadIndex() {
+      if (index || isLoading) return;
+      isLoading = true;
+      loadFailed = false;
+      render();
+
+      try {
+        const response = await fetch(sitePath('/search-index.json'));
+        if (!response.ok) throw new Error('Search index is unavailable');
+        index = prepareSearchEntries(await response.json());
+      } catch {
+        loadFailed = true;
+      } finally {
+        isLoading = false;
+        if (modal.open) render();
+      }
+    }
+
+    function updateViewport() {
+      const viewport = window.visualViewport;
+      if (viewport && modal.open) modal.style.setProperty('--search-viewport-height', viewport.height + 'px');
+    }
+
+    function openSearch(source: HTMLElement | null) {
+      if (document.querySelector('dialog[open]')) return;
+      trigger = source;
+      modal.showModal();
+      updateViewport();
+      input.select();
+      render();
+      void loadIndex();
+    }
+
+    function applyQuery() {
+      limit = pageSize;
+      body.scrollTop = 0;
+      render();
+    }
+
+    let pointerOnBackdrop = false;
+    modal.addEventListener('pointerdown', (event) => {
+      pointerOnBackdrop = event.target === modal;
+    });
+    modal.addEventListener('click', (event) => {
+      if (pointerOnBackdrop && event.target === modal) modal.close();
+      pointerOnBackdrop = false;
+    });
+    modal.addEventListener('close', () => {
+      if (!modal.open) trigger?.focus();
+    });
+    window.visualViewport?.addEventListener('resize', updateViewport);
+    close.addEventListener('click', () => modal.close());
+    retry.addEventListener('click', () => {
+      input.focus();
+      void loadIndex();
+    });
+    more.addEventListener('click', () => {
+      const firstNewIndex = limit;
+      limit += pageSize;
+      render();
+      results.querySelectorAll<HTMLAnchorElement>('a')[firstNewIndex]?.focus();
+    });
+
+    input.addEventListener('input', (event) => {
+      if (!(event as InputEvent).isComposing) applyQuery();
+    });
+    input.addEventListener('compositionend', applyQuery);
+    scopeButtons.forEach((button) => {
+      button.addEventListener('click', () => {
+        scope = (button.dataset.searchScope ?? '') as SearchType | '';
+        scopeButtons.forEach((option) => option.setAttribute('aria-pressed', String(option === button)));
+        applyQuery();
+      });
+    });
+
+    results.addEventListener('click', (event) => {
+      const link = event.target instanceof Element && event.target.closest('a');
+      if (link && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) modal.close();
+    });
+
+    modal.addEventListener('keydown', (event) => {
+      if (event.isComposing) return;
+      const target = event.target;
+      if (!(target === input || (target instanceof HTMLAnchorElement && results.contains(target)))) return;
+
+      const links = [...results.querySelectorAll<HTMLAnchorElement>('a')];
+      if (!links.length) return;
+      if (event.key === 'Enter' && target === input && input.value.trim()) {
+        event.preventDefault();
+        links[0].click();
       }
 
-      resultsEl.innerHTML = items
-        .map(function (item, idx) {
-          var snippet = makeSnippet(item.description || item.content, query);
-          var badge = item.type === 'moment' ? '碎碎念' : (item.category || '文章');
-          var tagsHtml = (item.tags || [])
-            .slice(0, 3)
-            .map(function (t) { return '<span class="sr-tag">#' + escapeHtml(t) + '</span>'; })
-            .join('');
-          return (
-            '<a class="search-item' + (idx === 0 ? ' is-active' : '') + '" href="' + escapeHtml(item.url) + '" data-idx="' + idx + '">' +
-              '<div class="sr-top">' +
-                '<span class="sr-badge">' + escapeHtml(badge) + '</span>' +
-                '<span class="sr-title">' + highlight(item.title, query) + '</span>' +
-                '<span class="sr-date">' + escapeHtml(item.date) + '</span>' +
-              '</div>' +
-              '<p class="sr-snippet">' + highlight(snippet, query) + '</p>' +
-              (tagsHtml ? '<div class="sr-tags">' + tagsHtml + '</div>' : '') +
-            '</a>'
-          );
-        })
-        .join('');
-    }
-
-    function updateActiveHighlight() {
-      if (!resultsEl) return;
-      var nodes = resultsEl.querySelectorAll('.search-item');
-      nodes.forEach(function (el, idx) {
-        if (idx === activeIdx) {
-          el.classList.add('is-active');
-          el.scrollIntoView({ block: 'nearest' });
-        } else {
-          el.classList.remove('is-active');
-        }
-      });
-    }
-
-    function performSearch(raw) {
-      var query = raw.trim();
-      if (!query) {
-        renderResults([], '');
-        return;
-      }
-      var terms = query.toLowerCase().split(/\s+/).filter(Boolean);
-      loadIndex().then(function (data) {
-        var matched = data
-          .map(function (item) {
-            var titleL = (item.title || '').toLowerCase();
-            var descL = (item.description || '').toLowerCase();
-            var tagsL = (item.tags || []).join(' ').toLowerCase();
-            var bodyL = (item.content || '').toLowerCase();
-            var score = 0;
-            for (var i = 0; i < terms.length; i++) {
-              var t = terms[i];
-              var hit = false;
-              if (titleL.indexOf(t) !== -1) { score += 10; hit = true; }
-              if (tagsL.indexOf(t) !== -1) { score += 6; hit = true; }
-              if (descL.indexOf(t) !== -1) { score += 4; hit = true; }
-              if (bodyL.indexOf(t) !== -1) { score += 2; hit = true; }
-              if (!hit) return null;
-            }
-            return { item: item, score: score };
-          })
-          .filter(Boolean)
-          .sort(function (a, b) { return b.score - a.score; })
-          .slice(0, 12)
-          .map(function (x) { return x.item; });
-
-        renderResults(matched, query);
-      });
-    }
-
-    if (openBtn) openBtn.addEventListener('click', openModal);
-    if (closeBtn) closeBtn.addEventListener('click', closeModal);
-
-    if (modal) {
-      modal.addEventListener('click', function (e) {
-        if (e.target === modal) closeModal();
-      });
-    }
-
-    if (input) {
-      input.addEventListener('input', function (e) {
-        performSearch(e.target.value);
-      });
-      input.addEventListener('keydown', function (e) {
-        if (e.key === 'ArrowDown') {
-          e.preventDefault();
-          if (currentItems.length > 0) {
-            activeIdx = (activeIdx + 1) % currentItems.length;
-            updateActiveHighlight();
-          }
-        } else if (e.key === 'ArrowUp') {
-          e.preventDefault();
-          if (currentItems.length > 0) {
-            activeIdx = (activeIdx - 1 + currentItems.length) % currentItems.length;
-            updateActiveHighlight();
-          }
-        } else if (e.key === 'Enter' && activeIdx >= 0 && currentItems[activeIdx]) {
-          e.preventDefault();
-          window.location.href = currentItems[activeIdx].url;
-        }
-      });
-    }
-
-    document.addEventListener('keydown', function (e) {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault();
-        if (modal && modal.hasAttribute('hidden')) {
-          openModal();
-        } else {
-          closeModal();
-        }
-      } else if (e.key === 'Escape' && modal && !modal.hasAttribute('hidden')) {
-        closeModal();
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        event.preventDefault();
+        const items = [input, ...links];
+        const position = items.indexOf(target as HTMLInputElement | HTMLAnchorElement);
+        const direction = event.key === 'ArrowDown' ? 1 : -1;
+        items[(position + direction + items.length) % items.length].focus();
       }
     });
-  })();
+
+    document.addEventListener('click', (event) => {
+      const source = event.target instanceof Element && event.target.closest<HTMLElement>('#open-search-btn, [data-open-search]');
+      if (source) openSearch(source);
+    });
+
+    document.addEventListener('keydown', (event) => {
+      if (event.defaultPrevented || event.isComposing || !(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'k') return;
+      event.preventDefault();
+      if (modal.open) {
+        modal.close();
+      } else {
+        openSearch(document.activeElement instanceof HTMLElement ? document.activeElement : null);
+      }
+    });
+  }
+
+  function highlight(container: HTMLElement, value: string, terms: string[]) {
+    if (terms.length === 0) {
+      container.textContent = value;
+      return;
+    }
+
+    const pattern = new RegExp([...terms].sort((a, b) => b.length - a.length).join('|'), 'giu');
+    let cursor = 0;
+    for (const match of normalizeForDisplay(value).matchAll(pattern)) {
+      const { index } = match;
+      if (index > cursor) container.append(value.slice(cursor, index));
+      const mark = document.createElement('mark');
+      cursor = index + match[0].length;
+      mark.textContent = value.slice(index, cursor);
+      container.append(mark);
+    }
+    if (cursor < value.length) container.append(value.slice(cursor));
+  }
 </script>
 
 <style>
-  .search-backdrop {
-    position: fixed;
-    inset: 0;
-    z-index: 90;
-    background: rgba(28, 22, 18, 0.52);
-    backdrop-filter: blur(5px);
-    display: flex;
-    align-items: flex-start;
-    justify-content: center;
-    padding: 10vh 16px 24px;
+  :global(html:has(#search-modal[open])) {
+    overflow: hidden;
   }
 
-  .search-backdrop[hidden] {
-    display: none;
+  .search-dialog {
+    width: min(660px, calc(100% - 32px));
+    max-height: min(78dvh, 720px, calc(var(--search-viewport-height, 100dvh) - 44px));
+    padding: 0;
+    margin: clamp(24px, 11dvh, 100px) auto 0;
+    color: var(--text-primary);
+    box-shadow: var(--shadow-lg);
+    overflow: hidden;
+  }
+
+  .search-dialog::backdrop {
+    background: rgb(21 55 104 / 32%);
+    backdrop-filter: blur(4px);
   }
 
   .search-panel {
-    width: 100%;
-    max-width: 620px;
-    overflow: hidden;
-    box-shadow: var(--shadow-lg);
     display: flex;
     flex-direction: column;
-    max-height: 76vh;
+    max-height: inherit;
   }
 
   .search-input-wrap {
     display: flex;
     align-items: center;
-    gap: 10px;
-    padding: 14px 18px;
-    border-bottom: 1px dashed var(--border-strong);
+    gap: 12px;
+    padding: 12px 18px;
+    border-bottom: 1px solid var(--border);
   }
 
   .search-icon {
@@ -274,124 +333,163 @@
 
   .search-input {
     flex: 1;
+    min-width: 0;
+    min-height: 44px;
+    padding: 4px;
     border: 0;
     background: transparent;
     color: var(--text-primary);
-    font-size: 1rem;
-    font-family: inherit;
-    outline: none;
+    font: inherit;
   }
 
   .search-input::placeholder {
-    color: var(--text-muted);
+    color: var(--text-secondary);
   }
 
   .search-close {
-    font-family: var(--font-mono);
-    font-size: 0.72rem;
-    padding: 3px 8px;
-    border-radius: 6px;
-    border: 1px solid var(--border);
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    min-width: 44px;
+    min-height: 44px;
+    border-radius: var(--radius-sm);
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--text-secondary);
+  }
+
+  .search-close:hover {
+    border-color: var(--border);
     background: var(--bg-surface-soft);
-    color: var(--text-muted);
+  }
+
+  .search-scopes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+    padding: 12px 18px;
+  }
+
+  .search-scopes .tag-pill {
+    min-height: 36px;
+    padding-inline: 12px;
+    font-size: 0.875rem;
+  }
+
+  .search-scopes .tag-pill[aria-pressed='true'] {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+    color: var(--text-primary);
+    font-weight: 600;
+  }
+
+  .search-body {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 0 12px 12px;
+  }
+
+  .search-status {
+    margin: 0;
+    padding: 3px 8px 8px;
+    font-size: 0.875rem;
+    color: var(--text-secondary);
   }
 
   .search-results {
-    overflow-y: auto;
-    padding: 10px;
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
+    display: grid;
+    gap: 5px;
+    list-style: none;
+    padding: 0;
+    margin: 0;
   }
 
-  :global(.search-hint) {
-    padding: 28px 16px;
-    text-align: center;
-    color: var(--text-muted);
-    font-size: 0.92rem;
-  }
-
-  :global(.search-item) {
-    display: block;
-    padding: 12px 14px;
+  .search-results :global(.search-item) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 2px 10px;
+    padding: 10px 9px;
     border-radius: var(--radius-sm);
     border: 1px solid transparent;
-    transition: all 0.15s ease;
   }
 
-  :global(.search-item:hover),
-  :global(.search-item.is-active) {
+  .search-results :global(.search-item:hover),
+  .search-results :global(.search-item:focus-visible) {
     background: var(--bg-surface-soft);
     border-color: var(--border);
   }
 
-  :global(.sr-top) {
+  .search-results :global(.search-result-top) {
     display: flex;
-    align-items: center;
-    gap: 8px;
-    margin-bottom: 4px;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 8px;
   }
 
-  :global(.sr-badge) {
-    font-size: 0.72rem;
-    padding: 1px 8px;
-    border-radius: 999px;
+  .search-results :global(.search-result-badge) {
+    padding: 0 7px;
+    font-size: 0.75rem;
+    border-radius: var(--radius-pill);
     background: var(--accent-soft);
-    color: var(--accent);
-    flex-shrink: 0;
+    color: var(--text-primary);
   }
 
-  :global(.sr-title) {
+  .search-results :global(.search-result-title) {
     font-family: var(--font-serif);
     font-weight: 600;
-    color: var(--text-primary);
-    font-size: 0.98rem;
-    flex: 1;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
   }
 
-  :global(.sr-date) {
-    font-size: 0.78rem;
-    color: var(--text-muted);
-    flex-shrink: 0;
+  .search-results :global(.search-result-date) {
+    grid-area: 1 / 2;
+    font-size: 0.75rem;
+    color: var(--text-secondary);
+    font-variant-numeric: tabular-nums;
   }
 
-  :global(.sr-snippet) {
-    margin: 0;
-    font-size: 0.86rem;
+  .search-results :global(.search-result-detail) {
+    grid-column: 1 / -1;
+    font-size: 0.875rem;
     color: var(--text-secondary);
     line-height: 1.55;
+    overflow-wrap: anywhere;
   }
 
-  :global(.sr-tags) {
-    margin-top: 6px;
-    display: flex;
-    gap: 6px;
-    flex-wrap: wrap;
-  }
-
-  :global(.sr-tag) {
-    font-size: 0.74rem;
-    color: var(--text-muted);
-  }
-
-  :global(.search-results mark) {
+  .search-results :global(mark) {
     background: var(--accent-soft);
-    color: var(--accent);
-    border-radius: 3px;
-    padding: 0 2px;
+    color: var(--text-primary);
+    text-decoration: underline;
+    text-decoration-color: var(--accent);
+    text-underline-offset: 3px;
+  }
+
+  .search-more {
+    display: block;
+    margin: 10px auto 2px;
+    padding: 6px 14px;
+    min-height: 38px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    background: var(--bg-surface-soft);
+    color: var(--text-primary);
+    font: inherit;
+    font-size: 0.875rem;
+  }
+
+  .search-more[hidden] {
+    display: none;
   }
 
   .search-footer {
-    padding: 10px 18px;
+    display: flex;
+    gap: 14px;
+    align-items: center;
+    padding: 9px 18px;
     border-top: 1px solid var(--border);
     background: var(--bg-surface-soft);
-    display: flex;
-    gap: 16px;
-    font-size: 0.78rem;
-    color: var(--text-muted);
+    font-size: 0.8125rem;
+    color: var(--text-secondary);
   }
 
   .search-footer kbd {
@@ -400,5 +498,31 @@
     border-radius: 4px;
     background: var(--bg-surface);
     border: 1px solid var(--border);
+  }
+
+  @media (pointer: coarse) {
+    .search-footer {
+      display: none;
+    }
+  }
+
+  @media (max-width: 480px) {
+    .search-dialog {
+      margin-top: 12px;
+      max-height: calc(var(--search-viewport-height, 100dvh) - 24px);
+    }
+
+    .search-input-wrap,
+    .search-scopes {
+      padding-inline: 12px;
+    }
+
+    .search-results :global(.search-item) {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .search-results :global(.search-result-date) {
+      grid-area: auto;
+    }
   }
 </style>

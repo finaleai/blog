@@ -1,0 +1,133 @@
+---
+import { articleNoteLimit } from '../utils/article-notes';
+
+interface Props {
+  postId: string;
+}
+
+const { postId } = Astro.props;
+---
+
+<section id="article-notes" class="article-notes" aria-label="阅读笔记" tabindex="-1" data-article-notes={postId}>
+  <details>
+    <summary>阅读笔记</summary>
+    <form hidden>
+      <label for="article-note-text" class="sr-only">这篇文章的笔记</label>
+      <p class="notes-description" id="article-note-help">笔记只保存在当前浏览器，输入后会自动保存。</p>
+      <textarea
+        id="article-note-text"
+        aria-describedby="article-note-help"
+        maxlength={articleNoteLimit}
+        rows="5"
+        placeholder="记下感想，或把喜欢的句子留在这里。"
+      ></textarea>
+
+      <div class="notes-meta">
+        <button class="notes-button" type="submit">保存笔记</button>
+        <p class="notes-status" role="status" data-notes-status></p>
+        <span class="notes-count" data-notes-count></span>
+      </div>
+
+      <div class="notes-conflict" role="group" aria-label="选择笔记版本" data-notes-conflict hidden>
+        <button class="notes-button" type="button" data-notes-load>载入已保存版本</button>
+        <button class="notes-button" type="button" data-notes-replace>保存当前草稿</button>
+      </div>
+    </form>
+    <noscript><p class="notes-description notes-noscript">启用 JavaScript 后可以在浏览器里保存笔记。</p></noscript>
+  </details>
+</section>
+
+<script>
+  import '../scripts/article-notes';
+</script>
+
+<style>
+  .article-notes {
+    margin-top: 28px;
+    scroll-margin-top: var(--reader-anchor-offset, 90px);
+  }
+
+  .article-notes details {
+    background: var(--bg-surface-soft);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+  }
+
+  .article-notes summary {
+    padding: 12px 16px;
+    cursor: pointer;
+    font-size: 1rem;
+    font-weight: 600;
+    border-radius: inherit;
+  }
+
+  .article-notes summary::marker { color: var(--accent); }
+
+  .article-notes form { padding: 0 16px 16px; }
+
+  .notes-description {
+    margin: 0 0 10px;
+    color: var(--text-secondary);
+    font-size: 0.875rem;
+  }
+
+  .notes-noscript { padding-inline: 16px; }
+
+  .article-notes textarea {
+    display: block;
+    inline-size: 100%;
+    min-block-size: 8rem;
+    padding: 12px;
+    resize: vertical;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    color: var(--text-primary);
+    background: var(--bg-surface);
+    font: inherit;
+    line-height: 1.65;
+  }
+
+  .article-notes textarea::placeholder { color: var(--text-muted); }
+
+  .notes-meta,
+  .notes-conflict {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px 12px;
+    margin-top: 10px;
+  }
+
+  .notes-conflict[hidden] { display: none; }
+
+  .notes-button {
+    min-height: 42px;
+    padding: 4px 12px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    background: var(--bg-surface);
+    color: var(--text-primary);
+    font: inherit;
+    font-size: 0.875rem;
+  }
+
+  .notes-button:hover:not(:disabled) { border-color: var(--accent); }
+
+  .notes-button:disabled {
+    opacity: 0.58;
+    cursor: default;
+  }
+
+  .notes-status,
+  .notes-count {
+    margin: 0;
+    color: var(--text-secondary);
+    font-size: 0.875rem;
+  }
+
+  .notes-count {
+    margin-inline-start: auto;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+</style>

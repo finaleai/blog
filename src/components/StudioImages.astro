@@ -1,0 +1,22 @@
+<dialog id="studio-images" aria-labelledby="image-picker-title" class="journal-card">
+  <header class="picker-header">
+    <h2 id="image-picker-title">选择配图</h2>
+    <button type="button" class="studio-action" data-image-close>关闭</button>
+  </header>
+  <div class="picker-content">
+    <div class="picker-tools">
+      <label>查找项目图片<input type="search" data-image-search placeholder="输入文件名" autocomplete="off" /></label>
+      <label class="studio-action studio-import">导入照片
+        <input type="file" class="sr-only" data-image-import accept="image/jpeg,image/png,image/webp" />
+      </label>
+    </div>
+    <p class="picker-help">导入会将照片转为 WebP 并存入项目。支持 12 MB 以内的 JPG、PNG 和静态 WebP。</p>
+    <p class="picker-feedback" role="status" data-image-status></p>
+    <button type="button" class="studio-action" data-image-retry hidden>重新读取图片</button>
+    <fieldset class="picker-grid" data-image-list><legend class="sr-only">项目图片</legend></fieldset>
+  </div>
+  <footer class="picker-footer">
+    <label>图片说明<input type="text" maxlength="180" data-image-alt placeholder="描述画面，供读屏和大图浏览使用" /></label>
+    <button type="button" class="studio-action studio-download" data-image-apply disabled>插入正文</button>
+  </footer>
+</dialog>

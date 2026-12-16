@@ -1,0 +1,88 @@
+---
+interface Props {
+  postId: string;
+  variant?: 'full' | 'icon';
+}
+
+const { postId, variant = 'full' } = Astro.props;
+---
+
+<button
+  type="button"
+  class:list={['bookmark-button', { 'bookmark-icon': variant === 'icon' }]}
+  data-bookmark-id={postId}
+  aria-label="收藏文章"
+  aria-pressed="false"
+  title="收藏文章"
+  hidden
+>
+  <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M6 5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16l-6-4-6 4Z" />
+  </svg>
+  {variant === 'full' && <span data-bookmark-label>收藏</span>}
+</button>
+
+<script>
+  import { bookmarksChanged, getBookmarks, toggleBookmark } from '../utils/reading';
+
+  const buttons = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-bookmark-id]'));
+  const status = document.getElementById('site-announcement');
+
+  function refresh() {
+    const bookmarked = new Set(getBookmarks());
+    for (const button of buttons) {
+      const saved = bookmarked.has(button.dataset.bookmarkId ?? '');
+      button.setAttribute('aria-pressed', String(saved));
+      button.title = saved ? '取消收藏' : '收藏文章';
+      button.setAttribute('aria-label', button.title);
+      const label = button.querySelector('[data-bookmark-label]');
+      if (label) label.textContent = saved ? '已收藏' : '收藏';
+      button.hidden = false;
+    }
+  }
+
+  for (const button of buttons) {
+    button.addEventListener('click', () => {
+      const postId = button.dataset.bookmarkId;
+      if (!postId) return;
+      const saved = toggleBookmark(postId);
+      if (status) {
+        status.textContent = saved === null ? '浏览器暂时无法保存收藏' : saved ? '已收藏文章' : '已取消收藏';
+      }
+    });
+  }
+
+  window.addEventListener(bookmarksChanged, refresh);
+  window.addEventListener('storage', refresh);
+  window.addEventListener('pageshow', refresh);
+  refresh();
+</script>
+
+<style>
+  .bookmark-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    justify-content: center;
+    min-width: 40px;
+    min-height: 40px;
+    padding: 5px 12px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-pill);
+    background: var(--bg-surface);
+    color: var(--text-secondary);
+    font-size: 0.875rem;
+    line-height: 1.35;
+  }
+
+  .bookmark-button[hidden] { display: none; }
+  .bookmark-icon { padding: 0; }
+
+  .bookmark-button:hover,
+  .bookmark-button[aria-pressed='true'] {
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+
+  .bookmark-button[aria-pressed='true'] svg { fill: currentColor; }
+</style>

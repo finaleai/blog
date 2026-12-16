@@ -1,0 +1,147 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { KNOWLEDGE_SECTIONS } from '../data/knowledge';
+import { bodyLimit } from '../utils/drafts';
+import StudioImages from '../components/StudioImages.astro';
+import '../styles/studio.css';
+---
+
+<BaseLayout title="写作工作台" description="在浏览器里写作、预览和导出拾光手账的 Markdown 文章。" wide noindex>
+  <header class="page-header desk studio-header">
+    <h1>写作工作台</h1>
+    <p>草稿自动保存在这个浏览器。{import.meta.env.DEV ? '在本机开发模式下，也可以直接打开和保存项目文章。' : '写好后，下载 Markdown 并放入项目的 src/content/posts/。'}</p>
+  </header>
+
+  <noscript><p>在浏览器中启用 JavaScript 后，即可使用写作工作台。</p></noscript>
+
+  <div class="studio" data-studio hidden>
+    <div class="studio-controls journal-card">
+      <label class="studio-drafts" for="studio-draft-select">草稿
+        <select id="studio-draft-select"></select>
+      </label>
+      <button class="studio-action" type="button" data-new-draft>新建草稿</button>
+      <label class="studio-action studio-import">导入 Markdown
+        <input type="file" class="sr-only" accept=".md,.markdown,text/markdown" data-import-draft />
+      </label>
+      <button class="studio-action studio-download" type="submit" form="studio-form">下载 Markdown</button>
+    </div>
+
+    {import.meta.env.DEV && (
+      <section class="studio-project journal-card" aria-labelledby="studio-project-heading" data-project-panel hidden>
+        <h2 id="studio-project-heading">项目文章</h2>
+        <div class="studio-controls studio-project-controls">
+          <label class="studio-drafts" for="studio-project-files">文件
+            <select id="studio-project-files" data-project-files disabled><option value="">选择 Markdown 文件</option></select>
+          </label>
+          <button class="studio-action" type="button" data-project-open disabled>打开文章</button>
+          <button class="studio-action" type="button" data-project-refresh>刷新列表</button>
+          <button class="studio-action studio-download" type="submit" form="studio-form" data-project-save disabled>保存到项目</button>
+        </div>
+        <p class="studio-project-target" data-project-target></p>
+      </section>
+    )}
+
+    <div class="studio-message-row">
+      <p id="studio-status" role="status" aria-atomic="true"></p>
+      <p id="studio-error" role="alert" hidden></p>
+      <button class="studio-action" type="button" data-undo-draft hidden>撤销删除</button>
+    </div>
+
+    <div class="studio-columns">
+      <form class="studio-editor journal-card" id="studio-form" novalidate>
+        <section aria-labelledby="studio-meta-heading">
+          <h2 id="studio-meta-heading">文章信息</h2>
+          <label for="studio-section">发布到</label>
+          <select id="studio-section" name="section">
+            <option value="blog">博客 · 感受与分享</option>
+            <option value="notes">笔记 · 学习、读书与设备</option>
+          </select>
+          <label for="studio-title">标题<span aria-hidden="true"> *</span></label>
+          <input id="studio-title" name="title" type="text" maxlength="160" required />
+          <label for="studio-description">摘要<span aria-hidden="true"> *</span></label>
+          <textarea id="studio-description" name="description" rows="2" maxlength="420" required></textarea>
+          <div class="studio-fields">
+            <div>
+              <label for="studio-slug">文件名<span aria-hidden="true"> *</span></label>
+              <input id="studio-slug" name="slug" type="text" maxlength="80" aria-describedby="studio-file-tip" required />
+              <small id="studio-file-tip">下载时自动添加 .md 后缀。</small>
+            </div>
+            <div>
+              <label for="studio-pubdate">发布日期<span aria-hidden="true"> *</span></label>
+              <input id="studio-pubdate" name="pubDate" type="date" required />
+            </div>
+            <div>
+              <label for="studio-category">分类</label>
+              <input id="studio-category" name="category" type="text" maxlength="40" list="studio-blog-options" />
+              <datalist id="studio-blog-options"><option value="随笔"></option><option value="生活志"></option><option value="思考"></option></datalist>
+              <datalist id="studio-notes-options">{KNOWLEDGE_SECTIONS.map(({title}) => <option value={title}></option>)}</datalist>
+            </div>
+            <div>
+              <label for="studio-tags">标签</label>
+              <input id="studio-tags" name="tags" type="text" maxlength="220" placeholder="用逗号分隔" />
+            </div>
+          </div>
+          <details class="studio-options">
+            <summary>封面与文章设置</summary>
+            <div class="studio-fields">
+              <div>
+                <label for="studio-cover">封面路径</label>
+                <input id="studio-cover" name="cover" type="text" maxlength="320" placeholder="/images/cover.jpg" />
+                {import.meta.env.DEV && <button class="studio-action studio-pick-cover" type="button" data-pick-image="cover" aria-haspopup="dialog" hidden>从图库选封面</button>}
+                <small>预览显示 /images/ 下的本地图片。</small>
+              </div>
+              <div>
+                <label for="studio-cover-alt">封面描述</label>
+                <input id="studio-cover-alt" name="coverAlt" type="text" maxlength="180" />
+              </div>
+            </div>
+            <label for="studio-updated">更新日期</label>
+            <input id="studio-updated" name="updatedDate" type="date" />
+            <label class="studio-check"><input type="checkbox" name="pinned" /> 置顶文章</label>
+            <label class="studio-check"><input type="checkbox" name="draft" /> 导出的文件标为草稿</label>
+            <small>标为草稿的文件会被站点构建排除。</small>
+          </details>
+        </section>
+
+        <section class="studio-body-editor" aria-labelledby="studio-body-heading">
+          <div class="studio-body-heading">
+            <h2 id="studio-body-heading"><label for="studio-body">正文</label></h2>
+            <a href="#studio-preview">跳到预览</a>
+          </div>
+          <div class="studio-formatting" role="group" aria-label="Markdown 格式">
+            <button type="button" data-format="heading" aria-controls="studio-body">小标题</button>
+            <button type="button" data-format="bold" aria-controls="studio-body" aria-keyshortcuts="Control+B Meta+B">加粗</button>
+            <button type="button" data-format="list" aria-controls="studio-body">列表</button>
+            <button type="button" data-format="link" aria-controls="studio-body">链接</button>
+            <button type="button" data-format="code" aria-controls="studio-body">代码块</button>
+            {import.meta.env.DEV && <button type="button" data-pick-image="body" aria-haspopup="dialog" hidden>插入图片</button>}
+          </div>
+          <textarea id="studio-body" name="body" rows="16" maxlength={bodyLimit} spellcheck="false" placeholder="从一句想写下的话开始。" required></textarea>
+          <div class="studio-body-actions">
+            <span data-studio-count>0 个字符</span>
+            <button class="studio-remove" type="button" data-remove-draft>删除当前草稿</button>
+          </div>
+        </section>
+      </form>
+
+      <section class="studio-preview journal-card" id="studio-preview" aria-labelledby="studio-preview-heading" tabindex="-1">
+        <div class="studio-preview-heading">
+          <h2 id="studio-preview-heading">文章预览</h2>
+          <a href="#studio-body-heading">返回编辑</a>
+        </div>
+        <article>
+          <p class="studio-preview-meta" data-preview-meta></p>
+          <h3 data-preview-title>未命名文章</h3>
+          <p class="studio-preview-description" data-preview-description hidden></p>
+          <img class="studio-preview-cover" data-preview-cover alt="" hidden />
+          <div class="prose studio-preview-content" data-preview-body></div>
+        </article>
+      </section>
+    </div>
+    {import.meta.env.DEV && <StudioImages />}
+  </div>
+</BaseLayout>
+
+<script>
+  import '../scripts/studio';
+</script>

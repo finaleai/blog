@@ -1,0 +1,605 @@
+---
+import { sitePath } from '../../utils/site-path';
+import { render } from 'astro:content';
+import ArticleNotes from '../../components/ArticleNotes.astro';
+import BookmarkButton from '../../components/BookmarkButton.astro';
+import PermalinkButton from '../../components/PermalinkButton.astro';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { estimateReadingTime, formatDateCN, getPublishedPosts, type PostEntry } from '../../utils/posts';
+import '../../styles/article-print.css';
+
+export async function getStaticPaths() {
+  const all = await getPublishedPosts();
+  return (['blog', 'notes'] as const).flatMap(section => {
+    const posts = all.filter(post => post.data.section === section);
+    return posts.map((post, index) => {
+      const prevPost = posts[index + 1] ?? null;
+      const nextPost = posts[index - 1] ?? null;
+      const excludedIds = new Set([post.id, prevPost?.id, nextPost?.id]);
+      const relatedPosts = posts
+        .filter((candidate) => !excludedIds.has(candidate.id))
+        .map((candidate) => {
+          const matchingTags = candidate.data.tags.filter((tag) => post.data.tags.includes(tag)).length;
+          const sameCategory = candidate.data.category === post.data.category;
+          return { candidate, score: matchingTags * 2 + Number(sameCategory) };
+        })
+        .filter(({ score }) => score > 0)
+        .sort((a, b) => b.score - a.score || b.candidate.data.pubDate.valueOf() - a.candidate.data.pubDate.valueOf())
+        .slice(0, 3)
+        .map(({ candidate }) => candidate);
+
+      return { params: { slug: post.id }, props: { post, prevPost, nextPost, relatedPosts } };
+    });
+  });
+}
+
+interface Props {
+  post: PostEntry;
+  prevPost: PostEntry | null;
+  nextPost: PostEntry | null;
+  relatedPosts: PostEntry[];
+}
+
+const { post, prevPost, nextPost, relatedPosts } = Astro.props;
+const { Content, headings } = await render(post);
+const { title, description, pubDate, updatedDate, cover, coverAlt, category, tags } = post.data;
+const isNote = post.data.section === 'notes';
+const sectionPath = sitePath(isNote ? '/kb/' : '/archive');
+const { words, minutes } = estimateReadingTime(post.body);
+const tocHeadings = headings.filter((h) => h.depth >= 2 && h.depth <= post.data.tocDepth);
+const hasToc = tocHeadings.length > 0;
+---
+
+<BaseLayout section={post.data.section} title={title} description={description} image={cover} wide={hasToc}>
+  <div class="reading-progress-track" id="reading-progress-track" aria-hidden="true">
+    <div class="reading-progress-bar" id="reading-progress-bar"></div>
+  </div>
+
+  <div class:list={['article-layout', { 'has-toc': hasToc }]}>
+    <article class="article-main journal-card" data-article-id={post.id}>
+      <div class="article-top-nav">
+        <a href={sectionPath} class="back-link">← {isNote ? '全部笔记' : '全部博客'}</a>
+        <span class="category-badge">{category}</span>
+      </div>
+
+      <header class="article-header">
+        <h1 class="article-title">{title}</h1>
+        <p class="article-desc">{description}</p>
+
+        <div class="article-meta">
+          <span>发布于 <time datetime={pubDate.toISOString().slice(0, 10)}>{formatDateCN(pubDate)}</time></span>
+          {updatedDate && (
+            <>
+              <span class="dot">·</span>
+              <span>更新于 <time datetime={updatedDate.toISOString().slice(0, 10)}>{formatDateCN(updatedDate)}</time></span>
+            </>
+          )}
+          <span class="dot">·</span>
+          <span>约 {words} 字</span>
+          <span class="dot">·</span>
+          <span>预计阅读 {minutes} 分钟</span>
+        </div>
+
+        {tags.length > 0 && (
+          <div class="article-tags">
+            {tags.map((tag) => (
+              <a href={`${sectionPath}?${isNote ? 'q' : 'tag'}=${encodeURIComponent(tag)}`} class="tag-pill">
+                #{tag}
+              </a>
+            ))}
+          </div>
+        )}
+      </header>
+
+      <div class="reader-toolbar" role="group" aria-label="阅读工具" data-reader-toolbar hidden>
+        <label class="reader-size">
+          正文字号
+          <select data-reader-size>
+            <option value="default">默认</option>
+            <option value="large">较大</option>
+            <option value="extra-large">最大</option>
+          </select>
+        </label>
+        <PermalinkButton href={sitePath(`/posts/${post.id}`)} label={title} variant="toolbar" />
+        <BookmarkButton postId={post.id} />
+        <button class="reader-button" type="button" data-reader-print>打印</button>
+        <a class="reader-button reader-notes-link" href="#article-notes" data-jump-to-notes hidden>笔记</a>
+        <button class="reader-button reader-resume" type="button" data-reader-resume hidden>继续阅读</button>
+      </div>
+
+      {cover && (
+        <figure class="article-cover">
+          <img src={sitePath(cover)} alt={coverAlt || title} data-lightbox="true" />
+          {coverAlt && <figcaption>{coverAlt}</figcaption>}
+        </figure>
+      )}
+
+      {hasToc && (
+        <details class:list={['mobile-toc', { 'long-toc': tocHeadings.length >= 9 }]}>
+          <summary>文章目录（{tocHeadings.length} 节）</summary>
+          <nav aria-label="移动端文章目录">
+            <ul>
+              {tocHeadings.map((h) => (
+                <li class:list={[`depth-${h.depth}`]}>
+                  <a href={`#${h.slug}`} data-toc-slug={h.slug}>{h.text}</a>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        </details>
+      )}
+
+      <hr class="dashed-divider" />
+
+      <div class="prose" id="article-prose">
+        <Content />
+      </div>
+
+      <ArticleNotes postId={post.id} />
+
+      <hr class="dashed-divider" />
+
+      {(prevPost || nextPost) && (
+        <nav class="post-pager" aria-label="相邻文章">
+          {prevPost && (
+            <a href={sitePath(`/posts/${prevPost.id}`)} class="pager-card">
+              <span class="pager-label">上一篇</span>
+              <span class="pager-title">{prevPost.data.title}</span>
+            </a>
+          )}
+          {nextPost && (
+            <a href={sitePath(`/posts/${nextPost.id}`)} class="pager-card pager-next">
+              <span class="pager-label">下一篇</span>
+              <span class="pager-title">{nextPost.data.title}</span>
+            </a>
+          )}
+        </nav>
+      )}
+      {relatedPosts.length > 0 && (
+        <section class="related-posts" aria-labelledby="related-heading">
+          <h2 id="related-heading">相关阅读</h2>
+          <ul>
+            {relatedPosts.map((related) => (
+              <li>
+                <a href={sitePath(`/posts/${related.id}`)} class="pager-card">
+                  <span class="pager-label">{related.data.category}</span>
+                  <span class="pager-title">{related.data.title}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </article>
+
+    {hasToc && (
+      <aside class="toc-sidebar" aria-labelledby="desktop-toc-heading">
+        <div class="toc-box journal-card">
+          <div class="toc-title" id="desktop-toc-heading">文章目录</div>
+          <nav class="toc-nav" aria-labelledby="desktop-toc-heading">
+            <ul>
+              {tocHeadings.map((h) => (
+                <li class:list={[`depth-${h.depth}`]}>
+                  <a href={`#${h.slug}`} class="toc-link" data-toc-slug={h.slug}>
+                    {h.text}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        </div>
+      </aside>
+    )}
+  </div>
+</BaseLayout>
+
+<script>
+  import '../../scripts/reader';
+
+  document.querySelector('[data-reader-print]')?.addEventListener('click', () => window.print());
+</script>
+
+<style>
+  .reading-progress-track {
+    position: fixed;
+    top: var(--header-height);
+    left: 0;
+    right: 0;
+    height: 3px;
+    background: transparent;
+    z-index: 45;
+    pointer-events: none;
+  }
+
+  .reading-progress-bar {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent-sky), var(--accent));
+    border-radius: 0 3px 3px 0;
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 0.08s linear;
+  }
+
+  .article-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 28px;
+    align-items: start;
+  }
+
+  .article-layout.has-toc {
+    grid-template-columns: minmax(0, 1fr) 248px;
+  }
+
+  .article-main {
+    min-width: 0;
+    padding: 38px 44px 44px;
+  }
+
+  .article-main[data-reader-size='large'] .prose {
+    font-size: 1.18rem;
+  }
+
+  .article-main[data-reader-size='extra-large'] .prose {
+    font-size: 1.34rem;
+  }
+
+  .prose :global(h2[id]),
+  .prose :global(h3[id]),
+  .prose :global(h4[id]) {
+    scroll-margin-top: var(--reader-anchor-offset, 90px);
+  }
+
+  .prose :global(h2) { font-size: 1.44em; }
+  .prose :global(h3) { font-size: 1.18em; }
+  .prose :global(h4) { font-size: 1.04em; }
+  .prose :global(table) { font-size: 0.92em; }
+  .prose :global(pre) { font-size: 0.9em; }
+
+  .article-top-nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 22px;
+  }
+
+  .back-link {
+    font-size: 0.88rem;
+    color: var(--text-muted);
+    transition: color var(--transition);
+  }
+
+  .back-link:hover {
+    color: var(--accent);
+  }
+
+  .article-title {
+    font-size: clamp(1.65rem, 2.7vw, 2.25rem);
+    text-wrap: balance;
+    margin: 0 0 14px;
+    line-height: 1.35;
+  }
+
+  .article-desc {
+    margin: 0 0 18px;
+    color: var(--text-secondary);
+    font-size: 1.02rem;
+    line-height: 1.75;
+  }
+
+  .article-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.85rem;
+    color: var(--text-muted);
+  }
+
+  .dot {
+    opacity: 0.5;
+  }
+
+  .article-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 16px;
+  }
+
+  .reader-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-top: 20px;
+  }
+
+  .reader-toolbar[hidden],
+  .reader-toolbar [hidden] {
+    display: none;
+  }
+
+  .reader-size,
+  .reader-button {
+    color: var(--text-primary);
+    background: var(--bg-surface-soft);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    font: inherit;
+    font-size: 0.875rem;
+    min-height: 42px;
+  }
+
+  .reader-size {
+    display: inline-flex;
+    align-items: center;
+    padding-left: 10px;
+  }
+
+  .reader-size select {
+    align-self: stretch;
+    padding: 0 8px;
+    border: 0;
+    border-radius: inherit;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .reader-button {
+    padding: 0 12px;
+  }
+
+  .reader-notes-link {
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .reader-button:hover {
+    border-color: var(--accent);
+  }
+
+  .reader-resume {
+    background: var(--accent-soft);
+    border-color: var(--border-strong);
+    font-weight: 600;
+  }
+
+  .article-cover {
+    margin: 26px 0 6px;
+  }
+
+  .article-cover img {
+    width: 100%;
+    height: auto;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border);
+  }
+
+  .article-cover figcaption {
+    margin-top: 9px;
+    text-align: center;
+    font-size: 0.84rem;
+    color: var(--text-muted);
+  }
+
+  /* 移动端折叠目录 */
+  .mobile-toc {
+    display: none;
+    margin: 22px 0 4px;
+    padding: 12px 16px;
+    border-radius: var(--radius-sm);
+    background: var(--bg-surface-soft);
+    border: 1px solid var(--border);
+    font-size: 0.9rem;
+  }
+
+  .mobile-toc summary {
+    cursor: pointer;
+    font-weight: 600;
+    color: var(--text-primary);
+  }
+
+  .mobile-toc nav {
+    max-height: 54dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .mobile-toc ul {
+    list-style: none;
+    padding: 10px 0 2px;
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .mobile-toc li.depth-3 {
+    padding-left: 14px;
+    font-size: 0.86rem;
+  }
+
+  .mobile-toc a {
+    display: block;
+    padding: 5px 0;
+    color: var(--text-secondary);
+  }
+
+  .mobile-toc a:hover,
+  .mobile-toc a[aria-current='location'] {
+    color: var(--accent-hover);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+
+  /* 桌面端粘性目录 */
+  .toc-sidebar {
+    position: sticky;
+    top: calc(var(--header-height) + 20px);
+  }
+
+  .toc-box {
+    padding: 20px 18px;
+    max-height: calc(100dvh - 108px);
+    overflow-y: auto;
+  }
+
+  .toc-title {
+    font-family: var(--font-serif);
+    font-size: 0.96rem;
+    font-weight: 700;
+    margin-bottom: 12px;
+    padding-bottom: 10px;
+    border-bottom: 1px dashed var(--border-strong);
+    color: var(--text-primary);
+  }
+
+  .toc-nav ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .toc-link {
+    display: block;
+    padding: 5px 10px;
+    border-radius: 8px;
+    font-size: 0.85rem;
+    line-height: 1.5;
+    color: var(--text-secondary);
+    border-left: 2px solid transparent;
+    transition: all 0.16s ease;
+  }
+
+  .toc-nav li.depth-3 .toc-link {
+    padding-left: 20px;
+    font-size: 0.81rem;
+    color: var(--text-muted);
+  }
+
+  .toc-link:hover {
+    color: var(--accent);
+    background: var(--bg-surface-soft);
+  }
+
+  .toc-link[aria-current='location'] {
+    color: var(--accent-hover);
+    background: var(--accent-soft);
+    border-left-color: var(--accent);
+    font-weight: 500;
+  }
+
+  /* 上一篇下一篇 */
+  .post-pager {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+  }
+
+  .pager-card {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding: 16px 18px;
+    border-radius: var(--radius-sm);
+    background: var(--bg-surface-soft);
+    border: 1px solid var(--border);
+    transition: all var(--transition);
+  }
+
+  .pager-card:hover {
+    border-color: var(--accent);
+    transform: translateY(-1px);
+  }
+
+  .pager-next {
+    grid-column: 2;
+    text-align: right;
+  }
+
+  .pager-label {
+    font-size: 0.78rem;
+    color: var(--text-muted);
+  }
+
+  .pager-title {
+    font-family: var(--font-serif);
+    font-size: 0.96rem;
+    font-weight: 600;
+    color: var(--text-primary);
+  }
+
+  .related-posts {
+    margin-top: 28px;
+  }
+
+  .related-posts h2 {
+    font-size: 1.2rem;
+    margin-bottom: 12px;
+  }
+
+  .related-posts ul {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+    gap: 10px;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .related-posts a { height: 100%; }
+
+  @media (max-width: 980px) {
+    .article-layout.has-toc {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .toc-sidebar {
+      display: none;
+    }
+
+    .mobile-toc {
+      display: block;
+    }
+
+    .long-toc {
+      position: sticky;
+      top: calc(var(--header-height) + 6px);
+      z-index: 4;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .long-toc ~ .prose :global(:is(h2,h3,h4)[id]) {
+      scroll-margin-top: calc(var(--reader-anchor-offset, 90px) + 58px);
+    }
+  }
+
+  @media (max-width: 640px) {
+    .article-main {
+      padding: 24px 20px 30px;
+    }
+
+    .article-title {
+      font-size: 1.56rem;
+    }
+
+    .post-pager {
+      grid-template-columns: 1fr;
+    }
+
+    .pager-next {
+      grid-column: 1;
+      text-align: left;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .reading-progress-bar { transition: none; }
+  }
+</style>

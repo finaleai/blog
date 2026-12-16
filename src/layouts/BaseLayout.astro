@@ -1,8 +1,10 @@
 ---
+import { localPath, sitePath } from '../utils/site-path';
 import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
 import SearchModal from '../components/SearchModal.astro';
 import Lightbox from '../components/Lightbox.astro';
+import OfflineHead from '../components/OfflineHead.astro';
 import { SITE_CONFIG } from '../site.config';
 import '../styles/global.css';
 
@@ -10,19 +12,22 @@ interface Props {
   title?: string;
   description?: string;
   image?: string;
+  section?: 'notes' | 'blog';
   wide?: boolean;
+  noindex?: boolean;
 }
 
 const {
   title,
   description = SITE_CONFIG.subtitle,
-  image = SITE_CONFIG.author.avatar,
+  image = SITE_CONFIG.cover,
   wide = false,
+  noindex = false,
 } = Astro.props;
 
 const pageTitle = title ? `${title} · ${SITE_CONFIG.title}` : `${SITE_CONFIG.title} · ${SITE_CONFIG.subtitle}`;
 const canonicalURL = new URL(Astro.url.pathname, SITE_CONFIG.domain);
-const ogImageURL = new URL(image, SITE_CONFIG.domain);
+const ogImageURL = new URL(sitePath(image), SITE_CONFIG.domain);
 ---
 
 <!doctype html>
@@ -30,8 +35,10 @@ const ogImageURL = new URL(image, SITE_CONFIG.domain);
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="canonical" href={canonicalURL} />
+    <link rel="icon" type="image/svg+xml" href={sitePath('/favicon.svg')} />
+    <link rel="alternate" type="application/rss+xml" title={SITE_CONFIG.title} href={sitePath('/rss.xml')} />
+    <OfflineHead />
+    {noindex ? <meta name="robots" content="noindex" /> : <link rel="canonical" href={canonicalURL} />}
     <title>{pageTitle}</title>
     <meta name="description" content={description} />
 
@@ -42,31 +49,13 @@ const ogImageURL = new URL(image, SITE_CONFIG.domain);
     <meta property="og:image" content={ogImageURL} />
     <meta property="og:url" content={canonicalURL} />
 
-    <!-- 优雅中文字体：标题文艺衬线体 + 正文清晰无衬线体（含本地字体回退，不阻塞渲染） -->
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600&family=Noto+Serif+SC:wght@500;600;700&display=swap"
-      rel="stylesheet"
-    />
-
-    <!-- 首屏防闪烁：默认浅色，仅当用户手动切换为深色时启用 dark -->
-    <script is:inline>
-      (function () {
-        try {
-          var saved = localStorage.getItem('journal-theme');
-          if (saved === 'dark') {
-            document.documentElement.setAttribute('data-theme', 'dark');
-          } else {
-            document.documentElement.setAttribute('data-theme', 'light');
-          }
-        } catch (e) {}
-      })();
-    </script>
+    {localPath(Astro.url.pathname) === '/' && <link rel="preload" as="font" type="font/ttf" href={sitePath('/fonts/NotoSerifSC-title.ttf')} crossorigin="anonymous" />}
   </head>
-  <body>
-    <Header />
-    <main class="main-content">
+  <body class:list={{ 'is-home': localPath(Astro.url.pathname) === '/', 'is-article': localPath(Astro.url.pathname).startsWith('/posts/') }}>
+    <a class="skip-link" href="#main-content">跳至正文</a>
+    <Header section={Astro.props.section} />
+    <main class="main-content" id="main-content" tabindex="-1">
+      <slot name="hero" />
       <div class={wide ? 'container-wide' : 'container'}>
         <slot />
       </div>
@@ -74,5 +63,6 @@ const ogImageURL = new URL(image, SITE_CONFIG.domain);
     <Footer />
     <SearchModal />
     <Lightbox />
+    <div id="site-announcement" class="sr-only" role="status" aria-atomic="true"></div>
   </body>
 </html>

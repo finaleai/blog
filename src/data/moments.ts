@@ -1,12 +1,13 @@
 /**
  * ============================================================
- *  碎碎念数据文件（像手账便签一样的短句与随手拍记录）
- *  想发新碎碎念时，只需要把新对象复制到数组最前面即可！
+ *  随记数据文件（像手账便签一样的短句与随手拍记录）
+ *  新记录使用独立的 id，页面会按日期排序。
  * ============================================================
  */
 
 export interface MomentItem {
-  id: string;
+  kind?: 'travel' | 'daily'; // 旅行手记或个人日常，未指定时归为日常
+  id: string;         // 用于记录链接，发布后保持稳定
   date: string;       // 例如：2026-11-27 16:40
   mood: string;       // 心情或场景标签
   content: string;    // 文字内容（支持换行）
@@ -27,7 +28,7 @@ export const MOMENTS: MomentItem[] = [
       '终于把自己的小站搭起来了。一直很喜欢纸质手账那种不紧不慢的秩序感，希望这个网络角落也能保留这份温度——不追热点，只写自己真正想留下来的文字和画面。',
     images: [
       {
-        src: '/images/moment-desk.svg',
+        src: '/images/cover-journal.webp',
         alt: '午后书桌上的手账、钢笔与热咖啡',
       },
     ],
@@ -41,8 +42,8 @@ export const MOMENTS: MomentItem[] = [
       '傍晚五点半的天空像打翻了一杯焦糖玛奇朵。出门没有带耳机，认真听了十分钟风吹过干枯梧桐叶的沙沙声，回来觉得一整周攒下的疲惫都松开了。',
     images: [
       {
-        src: '/images/cover-slow-walk.svg',
-        alt: '黄金时刻的林荫小路与单车',
+        src: '/images/cover-walk.webp',
+        alt: '夕阳下的海边小路与单车',
       },
     ],
   },
@@ -62,7 +63,7 @@ export const MOMENTS: MomentItem[] = [
       '试着用手冲壶泡了一支埃塞俄比亚日晒豆，前段有明显的柑橘和桃子香。果然只要愿意给日常多留出十五分钟，普通的周六早晨也能发光。',
     images: [
       {
-        src: '/images/cover-autumn-notes.jpg',
+        src: '/images/cover-autumn-notes.webp',
         alt: '窗边手冲咖啡与手账本',
       },
     ],

@@ -1,54 +1,32 @@
 ---
+import { sitePath } from '../utils/site-path';
 import { SITE_CONFIG } from '../site.config';
-
 const year = new Date().getFullYear();
-const yearRange = year > SITE_CONFIG.footer.since ? `${SITE_CONFIG.footer.since} – ${year}` : `${year}`;
+const { author, footer, title } = SITE_CONFIG;
 ---
-
 <footer class="site-footer">
-  <div class="container footer-inner">
-    <p class="footer-note">{SITE_CONFIG.footer.note}</p>
-    <div class="footer-meta">
-      <span>© {yearRange} {SITE_CONFIG.author.name} · {SITE_CONFIG.title}</span>
-      <span class="dot">·</span>
-      <span>{SITE_CONFIG.domain.replace(/^https?:\/\//, '')}</span>
-    </div>
+  <div class="container-wide">
+    <a class="credit" href={sitePath('/')}>
+      <img src={sitePath('/favicon.svg')} width="31" height="31" alt="" />
+      © {year > footer.since ? footer.since + ' – ' : ''}{year} {author.name} · {title}
+    </a>
+    <nav aria-label="页脚导航">
+      <a href={author.github}>GitHub</a>
+      <a href="https://github.com/finaleai/blog">网站源码</a>
+      <a href={sitePath('/rss.xml')}>RSS 订阅</a>
+      <a href={sitePath('/studio')}>写作工作台</a>
+    </nav>
   </div>
 </footer>
-
 <style>
-  .site-footer {
-    border-top: 1px dashed var(--border-strong);
-    padding: 32px 0 42px;
-    margin-top: auto;
-    text-align: center;
-    color: var(--text-muted);
-    font-size: 0.88rem;
-  }
-
-  .footer-inner {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 8px;
-  }
-
-  .footer-note {
-    margin: 0;
-    font-family: var(--font-serif);
-    color: var(--text-secondary);
-    font-size: 0.94rem;
-  }
-
-  .footer-meta {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 8px;
-  }
-
-  .dot {
-    opacity: 0.5;
+  .site-footer { margin-top: auto; background: var(--bg-surface-soft); color: var(--text-secondary); font-size: .9rem; }
+  .container-wide, nav, .credit { display: flex; align-items: center; flex-wrap: wrap; }
+  .container-wide { justify-content: space-between; gap: 16px; padding-block: 30px; }
+  .credit { gap: 10px; }
+  nav { gap: 6px 24px; }
+  a:hover { color: var(--accent); text-decoration: underline; text-underline-offset: 4px; }
+  @media (max-width: 670px) {
+    .container-wide, nav { justify-content: center; }
+    nav { gap: 6px 14px; font-size: .84rem; }
   }
 </style>

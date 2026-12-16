@@ -1,0 +1,194 @@
+---
+import { sitePath } from '../utils/site-path';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import BookmarkButton from '../components/BookmarkButton.astro';
+import ReadingBackup from '../components/ReadingBackup.astro';
+import OfflinePanel from '../components/OfflinePanel.astro';
+import { formatDateShort, getPublishedPosts } from '../utils/posts';
+
+const posts = await getPublishedPosts();
+---
+
+<BaseLayout title="我的阅读" description="在这个浏览器中查看收藏与最近阅读的文章。" noindex>
+  <header class="page-header desk">
+    <h1>我的阅读</h1>
+    <p>收藏与阅读进度保存在当前浏览器中。</p>
+  </header>
+
+  <noscript><p>开启 JavaScript 后可以查看收藏与最近阅读。浏览<a href={sitePath('/archive')}>博客</a>和<a href={sitePath('/kb/')}>笔记</a></p></noscript>
+
+  <div class="reading-sections" data-reading-page hidden>
+    <section class="reading-section journal-card" aria-labelledby="bookmarks-heading">
+      <h2 id="bookmarks-heading" tabindex="-1">文章收藏</h2>
+      <p data-empty-bookmarks>还没有收藏。去看看<a href={sitePath('/archive')}>博客</a>或<a href={sitePath('/kb/')}>笔记</a>。</p>
+      <ul class="reading-list" data-bookmarks>
+        {posts.map(({ id, data }) => (
+          <li class="reading-row" data-reading-id={id} hidden>
+            <div class="reading-copy">
+              <a href={sitePath(`/posts/${id}`)}>{data.title}</a>
+              <span>{data.category} · <time datetime={data.pubDate.toISOString()}>{formatDateShort(data.pubDate)}</time></span>
+            </div>
+            <BookmarkButton postId={id} />
+          </li>
+        ))}
+      </ul>
+    </section>
+
+    <section class="reading-section journal-card" aria-labelledby="history-heading">
+      <h2 id="history-heading">最近阅读</h2>
+      <p data-empty-history>读过的文章和进度会显示在这里。</p>
+      <ul class="reading-list" data-reading-history>
+        {posts.map(({ id, data }) => (
+          <li class="reading-row reading-history-row" data-reading-id={id} hidden>
+            <div class="reading-copy">
+              <a href={sitePath(`/posts/${id}`)} data-history-link>{data.title}</a>
+              <span data-history-label></span>
+            </div>
+            <progress value="0" max="100" aria-label={`${data.title}的阅读进度`}></progress>
+          </li>
+        ))}
+      </ul>
+    </section>
+
+    <section class="reading-section journal-card" aria-labelledby="notes-heading">
+      <h2 id="notes-heading">私人读书笔记</h2>
+      <p data-empty-notes>可以在文章页写下自己的读后感。</p>
+      <ul class="reading-list" data-reading-notes>
+        {posts.map(({ id, data }) => (
+          <li class="reading-row" data-reading-id={id} hidden>
+            <div class="reading-copy">
+              <a href={sitePath(`/posts/${id}#article-notes`)}>{data.title}</a>
+              <span class="reading-note-excerpt" data-note-excerpt></span>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
+
+    <OfflinePanel />
+    <ReadingBackup />
+  </div>
+</BaseLayout>
+
+<script>
+  import { bookmarksChanged, getBookmarks, getReadingProgress } from '../utils/reading';
+  import { getArticleNotes } from '../utils/article-notes';
+  import { readingDataChanged } from '../utils/reading-backup';
+
+  const page = document.querySelector<HTMLElement>('[data-reading-page]');
+  const bookmarks = document.querySelector<HTMLUListElement>('[data-bookmarks]');
+  const history = document.querySelector<HTMLUListElement>('[data-reading-history]');
+  const notes = document.querySelector<HTMLUListElement>('[data-reading-notes]');
+  const emptyBookmarks = document.querySelector<HTMLElement>('[data-empty-bookmarks]');
+  const emptyHistory = document.querySelector<HTMLElement>('[data-empty-history]');
+  const emptyNotes = document.querySelector<HTMLElement>('[data-empty-notes]');
+
+  if (page && bookmarks && history && notes && emptyBookmarks && emptyHistory && emptyNotes) {
+    const rowsById = (list: HTMLElement) => new Map(
+      [...list.querySelectorAll<HTMLLIElement>('[data-reading-id]')].map((row) => [row.dataset.readingId ?? '', row]),
+    );
+    const bookmarkRows = rowsById(bookmarks);
+    const historyRows = rowsById(history);
+    const noteRows = rowsById(notes);
+    const dateFormat = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium' });
+
+    const refresh = () => {
+      const saved = getBookmarks().filter((id) => bookmarkRows.has(id));
+      const focusedRow = document.activeElement?.closest<HTMLElement>('[data-reading-id]');
+      const removedFocus = focusedRow && bookmarks.contains(focusedRow) && !saved.includes(focusedRow.dataset.readingId ?? '');
+      for (const [id, row] of bookmarkRows) row.hidden = !saved.includes(id);
+      for (const id of saved) bookmarks.append(bookmarkRows.get(id)!);
+      emptyBookmarks.hidden = saved.length > 0;
+
+      const recent = [...getReadingProgress()].filter(([id]) => historyRows.has(id));
+      recent.sort((a, b) => b[1].updatedAt - a[1].updatedAt);
+      for (const row of historyRows.values()) row.hidden = true;
+      for (const [id, progress] of recent) {
+        const row = historyRows.get(id)!;
+        const link = row.querySelector<HTMLAnchorElement>('[data-history-link]');
+        const label = row.querySelector('[data-history-label]');
+        const meter = row.querySelector<HTMLProgressElement>('progress');
+        const finished = progress.percent >= 100;
+        if (link) {
+          const url = new URL(link.href);
+          if (finished) url.searchParams.delete('resume');
+          else url.searchParams.set('resume', '1');
+          link.href = url.href;
+        }
+        if (label) {
+          const read = finished ? '已读完' : `已读 ${Math.min(99, Math.ceil(progress.percent))}%`;
+          const date = new Date(progress.updatedAt);
+          label.textContent = Number.isFinite(date.valueOf()) ? `${read} · ${dateFormat.format(date)}` : read;
+        }
+        if (meter) meter.value = progress.percent;
+        row.hidden = false;
+        history.append(row);
+      }
+      emptyHistory.hidden = recent.length > 0;
+
+      for (const row of noteRows.values()) row.hidden = true;
+      let count = 0;
+      try {
+        const savedNotes = [...getArticleNotes()].filter(([id]) => noteRows.has(id));
+        savedNotes.sort((a, b) => b[1].updatedAt - a[1].updatedAt);
+        for (const [id, note] of savedNotes) {
+          const row = noteRows.get(id)!;
+          const excerpt = row.querySelector('[data-note-excerpt]');
+          if (excerpt) excerpt.textContent = note.text.trim();
+          row.hidden = false;
+          notes.append(row);
+        }
+        count = savedNotes.length;
+      } catch { /* Private notes remain unavailable when the browser blocks storage. */ }
+      emptyNotes.hidden = count > 0;
+      page.hidden = false;
+
+      if (removedFocus) {
+        const next = bookmarks.querySelector<HTMLElement>('li:not([hidden]) a') ?? document.getElementById('bookmarks-heading');
+        next?.focus({ preventScroll: true });
+      }
+    };
+
+    window.addEventListener(bookmarksChanged, refresh);
+    window.addEventListener(readingDataChanged, refresh);
+    window.addEventListener('storage', refresh);
+    window.addEventListener('pageshow', refresh);
+    refresh();
+  }
+</script>
+
+<style>
+  .reading-sections { display: grid; gap: 22px; }
+  @media (min-width: 820px) {
+    .reading-sections { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .reading-sections > :global(:nth-child(n+3)) { grid-column: 1 / -1; }
+    .reading-row progress { max-width: 84px; }
+  }
+  .reading-section { padding: 24px 26px; }
+  .reading-section h2 { font-size: 1.3rem; margin-bottom: 10px; }
+  .reading-section p { color: var(--text-secondary); margin: 0; }
+  .reading-section p a, noscript a { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+  .reading-list { list-style: none; margin: 0; padding: 0; }
+
+  .reading-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .reading-row:last-child { border-bottom: 0; padding-bottom: 0; }
+  .reading-copy { display: grid; gap: 2px; min-width: 0; }
+  .reading-copy a { font-weight: 600; }
+  .reading-copy a:hover { color: var(--accent); }
+  .reading-copy span { font-size: 0.875rem; color: var(--text-muted); }
+  .reading-note-excerpt { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+  .reading-row :global(button) { flex-shrink: 0; }
+  .reading-row progress { width: clamp(64px, 17vw, 160px); accent-color: var(--accent); }
+
+  @media (max-width: 640px) {
+    .reading-section { padding: 18px; }
+  }
+</style>

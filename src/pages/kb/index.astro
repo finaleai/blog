@@ -1,0 +1,188 @@
+---
+import { sitePath } from '../../utils/site-path';
+import { render } from 'astro:content';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import BookmarkButton from '../../components/BookmarkButton.astro';
+import PermalinkButton from '../../components/PermalinkButton.astro';
+import { KNOWLEDGE_SECTIONS } from '../../data/knowledge';
+import { formatDateShort, getPublishedPosts, stripMarkdown } from '../../utils/posts';
+import { referenceSections } from '../../utils/reference-sections';
+import '../../styles/collections.css';
+
+const posts = (await getPublishedPosts()).filter(p => p.data.section === 'notes');
+const categories = new Set([...posts.map(p => p.data.category), ...KNOWLEDGE_SECTIONS.map(s => s.title)]);
+const notes = await Promise.all(posts.map(async (post) => {
+  const { category, title, tags, description } = post.data;
+  const chapters = category === '参考资料'
+    ? referenceSections(post.body ?? '', (await render(post)).headings)
+    : [];
+  return {
+    post, chapters, href: sitePath('/posts/' + post.id),
+    searchable: [title, description, category, ...tags, stripMarkdown(post.body)].join(' '),
+  };
+}));
+---
+
+<BaseLayout title="笔记" description="学习笔记、读书笔记、设备使用方法和参考资料。">
+  <header class="page-header">
+    <h1>笔记</h1>
+    <p>记下读过的书、做过的实验和用得上的方法。</p>
+  </header>
+
+  <form class="collection-controls journal-card" id="note-filters" aria-label="筛选笔记" hidden>
+    <div class="filter-row">
+      <fieldset>
+        <legend class="sr-only">笔记分类</legend>
+        {['', ...categories].map(category => (
+          <label>
+            <input type="radio" class="sr-only" name="category" value={category} checked={!category} />
+            <span class="tag-pill">{category || '全部'}</span>
+          </label>
+        ))}
+      </fieldset>
+      <label class="search-field">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+          <circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/>
+        </svg>
+        <input type="search" name="q" aria-label="搜索笔记" placeholder="搜标题、正文或标签" maxlength="160" />
+      </label>
+    </div>
+    <div class="collection-actions">
+      <div class="collection-fields">
+        <label class="collection-check"><input type="checkbox" name="saved" value="1" />只看收藏</label>
+        <p class="collection-count" role="status" id="note-count">{notes.length} 篇笔记</p>
+      </div>
+      <button class="tag-pill collection-reset" type="reset">清除筛选</button>
+    </div>
+  </form>
+
+  <div class="note-grid">
+    {notes.map(({post, chapters, href, searchable}) => (
+      <div class="note-group" data-note-id={post.id} data-category={post.data.category} data-text={searchable}>
+        <article class="note-card journal-card">
+          <div class="card-top">
+            <span class="category-badge">{post.data.category}</span>
+            <time datetime={post.data.pubDate.toISOString()}>{formatDateShort(post.data.pubDate)}</time>
+          </div>
+          <a class="note-intro" href={href}>
+            <div>
+              <h2>{post.data.title}</h2>
+              <p>{post.data.description}</p>
+            </div>
+            {post.data.cover && <img src={sitePath(post.data.cover)} alt="" width="106" height="94" loading="lazy" />}
+          </a>
+          <div class="card-actions">
+            <BookmarkButton postId={post.id} />
+            <PermalinkButton href={href} label={post.data.title} />
+            <a href={href} class="open-link">阅读全文<span aria-hidden="true">→</span></a>
+          </div>
+        </article>
+        {chapters.map((chapter, index) => (
+          <article class="note-card chapter journal-card" data-chapter={[chapter.text, ...chapter.items].join(' ')}>
+            <div class="card-top">
+              <span class="category-badge">第 {index + 1} 节</span>
+              <span>{chapter.items.length} 条资料</span>
+            </div>
+            <h3><a href={href + '#' + chapter.slug}>{chapter.text}</a></h3>
+            <ul>{chapter.items.slice(0, 3).map(item => <li>{item}</li>)}</ul>
+            <div class="card-actions">
+              <PermalinkButton href={href + '#' + chapter.slug} label={chapter.text} />
+              <a class="open-link" href={href + '#' + chapter.slug}>查看本节<span aria-hidden="true">→</span></a>
+            </div>
+          </article>
+        ))}
+      </div>
+    ))}
+  </div>
+  <p class="collection-empty journal-card" id="note-empty" hidden={notes.length > 0}>还没有发布笔记。</p>
+</BaseLayout>
+
+<script>
+  import { connectCollectionFilters } from '../../scripts/collection-filters';
+  import { getBookmarks, bookmarksChanged } from '../../utils/reading';
+  import { normalizeSearchText, getSearchTerms } from '../../utils/site-search';
+
+  const form = document.querySelector<HTMLFormElement>('#note-filters');
+  const count = document.getElementById('note-count');
+  const empty = document.getElementById('note-empty');
+  const groups = [...document.querySelectorAll<HTMLElement>('[data-note-id]')];
+  const entries = groups.map(group => ({
+    group, text: normalizeSearchText(group.dataset.text ?? ''),
+    chapters: [...group.querySelectorAll<HTMLElement>('[data-chapter]')].map(card => ({
+      card, text: normalizeSearchText(card.dataset.chapter ?? ''),
+    })),
+  }));
+  if (form && count && empty) {
+    const refresh = connectCollectionFilters(form, groups, (filters) => {
+      const terms = getSearchTerms(String(filters.get('q') ?? ''));
+      const category = filters.get('category');
+      const saved = filters.has('saved');
+      const bookmarks = new Set(getBookmarks());
+      let visible = 0;
+      for (const { group, text, chapters } of entries) {
+        group.hidden = Boolean((category && group.dataset.category !== category)
+          || (saved && !bookmarks.has(group.dataset.noteId ?? ''))
+          || !terms.every(term => text.includes(term)));
+        if (group.hidden) continue;
+        visible++;
+        const matching = chapters.filter(chapter => terms.every(term => chapter.text.includes(term)));
+        for (const chapter of chapters) chapter.card.hidden = matching.length > 0 && !matching.includes(chapter);
+      }
+      count.textContent = visible + ' 篇笔记';
+      empty.hidden = visible > 0;
+      empty.textContent = !terms.length && category && !saved
+        ? '还没有「' + category + '」笔记。'
+        : saved ? '当前筛选下还没有收藏的笔记。' : '没有匹配的笔记，试试其他关键词。';
+    });
+    form.querySelector('input[type=search]')?.addEventListener('input', refresh);
+    window.addEventListener(bookmarksChanged, refresh);
+    window.addEventListener('storage', refresh);
+    window.addEventListener('pageshow', refresh);
+  }
+</script>
+
+<style>
+  .filter-row, fieldset, .card-top, .card-actions, .open-link { display: flex; align-items: center; gap: 10px; }
+  .filter-row, .card-top { justify-content: space-between; flex-wrap: wrap; }
+  .filter-row { gap: 14px; }
+  fieldset { flex-wrap: wrap; min-width: 0; padding: 0; margin: 0; border: 0; gap: 6px; }
+  fieldset .tag-pill { padding: 7px 13px; font-size: .9rem; cursor: pointer; }
+  fieldset input:checked + .tag-pill { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-hover); font-weight: 600; }
+  fieldset input:focus-visible + .tag-pill { outline: 2px solid var(--accent); outline-offset: 3px; }
+  .search-field { display: flex; align-items: center; gap: 8px; padding: 0 13px; border: 1px solid var(--border-strong); border-radius: var(--radius-pill); color: var(--text-muted); }
+  .search-field:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .search-field input { padding: 0; min-width: 0; height: 38px; width: 14rem; font: inherit; font-size: .9rem; border: none; outline: none; background: none; color: var(--text-primary); }
+  .collection-fields { align-items: center; }
+  .collection-actions { border-top-style: solid; }
+  .note-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+  .note-group:not([hidden]) { display: contents; }
+  .note-card { display: flex; flex-direction: column; padding: 21px 23px; gap: 12px; }
+  .note-card:hover { box-shadow: var(--shadow-md); }
+  .card-top { font-size: .85rem; color: var(--text-muted); }
+  .category-badge { font-size: .86rem; padding: 3px 12px; }
+  h2, h3 { font: 650 1.19rem/1.52 var(--font-sans); margin: 0; }
+  .note-intro { display: flex; align-items: start; gap: 14px; }
+  .note-intro img { object-fit: cover; height: 100px; width: 26%; border-radius: var(--radius-sm); }
+  .note-intro p, ul { color: var(--text-secondary); font-size: .93rem; line-height: 1.75; margin: 6px 0 0; }
+  ul { margin: -6px 0 0; padding-left: 1.1rem; overflow-wrap: anywhere; }
+  li::marker { color: var(--accent-sky); }
+  .card-actions { margin-top: auto; flex-wrap: wrap; }
+  .open-link { color: var(--accent); margin-left: auto; font-size: .9rem; gap: 6px; min-height: 38px; }
+  .open-link span { font-size: 1.2rem; }
+  a:hover, a:hover h2 { color: var(--accent); text-decoration: underline; text-underline-offset: 4px; }
+  @media (max-width: 770px) {
+    .note-grid { grid-template-columns: minmax(0, 1fr); }
+    .note-card { padding: 18px; }
+    .search-field { width: 100%; }
+    .search-field input { width: 100%; font-size: 1rem; }
+    fieldset .tag-pill { font-size: .84rem; padding-inline: 8px; }
+    .collection-controls { padding: 14px; }
+  }
+  @media (max-width: 380px) {
+    .note-intro img { display: none; }
+    .card-actions, .collection-actions, .collection-fields { gap: 7px; }
+    .tag-pill.collection-reset { padding: 4px 8px; }
+    fieldset { display: grid; width: 100%; grid-template-columns: repeat(2,minmax(0,1fr)); }
+    fieldset .tag-pill { width: 100%; justify-content: center; }
+  }
+</style>

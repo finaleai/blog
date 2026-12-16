@@ -1,299 +1,312 @@
 ---
+import { sitePath } from '../utils/site-path';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import PostCard from '../components/PostCard.astro';
+import ContinueReading from '../components/ContinueReading.astro';
+import Spark from '../components/Spark.astro';
 import { SITE_CONFIG } from '../site.config';
 import { getPublishedPosts } from '../utils/posts';
 import { MOMENTS } from '../data/moments';
 
 const posts = await getPublishedPosts();
-const latestMoment = MOMENTS[0];
+const blog = posts.filter(post => post.data.section === 'blog');
+const notes = posts.filter(post => post.data.section === 'notes');
+const latestMoment = [...MOMENTS].sort((a, b) => b.date.localeCompare(a.date))[0];
+const { author, title, subtitle, cover } = SITE_CONFIG;
 ---
 
-<BaseLayout>
-  <!-- 顶部温暖手账风个人介绍 Hero 区 -->
-  <section class="hero journal-card washi-tape">
-    <div class="hero-main">
-      <div class="hero-avatar-wrap">
-        <img
-          src={SITE_CONFIG.author.avatar}
-          alt={SITE_CONFIG.author.name}
-          class="hero-avatar"
-          width="104"
-          height="104"
-        />
-      </div>
-
-      <div class="hero-content">
-        <div class="hero-status">
-          <span class="status-dot" aria-hidden="true"></span>
-          <span>{SITE_CONFIG.author.status}</span>
-        </div>
-
-        <h1 class="hero-greeting">{SITE_CONFIG.author.greeting}</h1>
-        <p class="hero-bio">{SITE_CONFIG.author.bio}</p>
-
-        <div class="hero-bottom">
-          <div class="hero-interests">
-            {SITE_CONFIG.author.interests.map((item) => (
-              <span class="interest-chip">{item}</span>
-            ))}
+<BaseLayout wide>
+  <section slot="hero" class="hero" aria-labelledby="home-title">
+    <div class="panorama" aria-hidden="true">
+      <img src={sitePath(cover)} fetchpriority="high" alt="" width="2048" height="768" />
+      <i></i><i></i><i></i><i></i><i></i><i></i>
+    </div>
+    <div class="container-wide">
+      <div class="introduction">
+        <div class="signature" lang="en">{author.name}’s Journal</div>
+        <h1 id="home-title">{title}<span><Spark size={35} /></span></h1>
+        <p>{subtitle}</p>
+        {posts.length > 0 && (
+          <div class="hero-actions">
+            <a href="#articles" class="primary">开始阅读
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 4v16m-7-7 7 7 7-7"/>
+              </svg>
+            </a>
+            <button type="button" id="random-post" data-posts={JSON.stringify(posts.map(p => sitePath('/posts/' + p.id)))} hidden>
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M3 6h2.4c5.8 0 7.1 12 13.2 12H22m-4-4 4 4-4 4M3 18h2.4c2 0 3.6-1.6 5-3.8M14 9c1.2-1.9 2.8-3 4.6-3H22m-4-4 4 4-4 4"/>
+              </svg>
+              随机一篇
+            </button>
           </div>
-
-          <div class="hero-socials">
-            {SITE_CONFIG.author.socials.map((s) => (
-              <a
-                href={s.href}
-                class="social-link"
-                target={s.href.startsWith('http') ? '_blank' : undefined}
-                rel={s.href.startsWith('http') ? 'noopener noreferrer' : undefined}
-              >
-                {s.label} ↗
-              </a>
-            ))}
-          </div>
-        </div>
+        )}
       </div>
     </div>
-
-    {latestMoment && (
-      <a href="/moments" class="hero-moment-strip">
-        <span class="moment-pill">最新碎碎念</span>
-        <span class="moment-preview">{latestMoment.content}</span>
-        <span class="moment-more">查看全部 →</span>
-      </a>
-    )}
   </section>
 
-  <!-- 最新文章列表（左文右图圆角卡片） -->
-  <section class="posts-section" aria-labelledby="latest-posts-heading">
-    <div class="section-head">
-      <h2 id="latest-posts-heading" class="section-title">最新文章</h2>
-      <a href="/archive" class="section-link">
-        共 {posts.length} 篇 · 按归档与标签浏览 →
-      </a>
-    </div>
-
-    <div class="posts-list">
-      {posts.map((post) => <PostCard post={post} />)}
+  <section class="posts" id="articles" aria-label="最新博客与笔记">
+    <ContinueReading posts={posts} />
+    <div class="home-columns">
+      <section aria-labelledby="blog-heading">
+        <div class="section-head">
+          <h2 id="blog-heading"><Spark size={27} />博客</h2>
+          <a href={sitePath('/archive')}>全部博客
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 12h17m-6-6 6 6-6 6"/>
+            </svg>
+          </a>
+        </div>
+        <div class="posts-grid">
+          {blog.slice(0, 2).map(post => <PostCard post={post} />)}
+          {!blog.length && <p>还没有发布博客。</p>}
+        </div>
+      </section>
+      <section aria-labelledby="notes-heading">
+        <div class="section-head">
+          <h2 id="notes-heading"><Spark size={27} />笔记</h2>
+          <a href={sitePath('/kb/')}>全部笔记
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 12h17m-6-6 6 6-6 6"/>
+            </svg>
+          </a>
+        </div>
+        <div class="posts-grid">
+          {notes.slice(0, 2).map(post => <PostCard post={post} />)}
+          {!notes.length && <p>还没有发布笔记。</p>}
+        </div>
+      </section>
     </div>
   </section>
+
+  {latestMoment && (
+    <aside class="moment">
+      <div class="section-head">
+        <h2><Spark size={27}/>随记</h2>
+        <a href={sitePath('/moments')}>更多随记
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 12h17m-6-6 6 6-6 6"/>
+          </svg>
+        </a>
+      </div>
+      <a class="moment-entry" href={sitePath('/moments#' + latestMoment.id)}>
+        <img src={sitePath(author.avatar)} alt="" width="50" height="50" loading="lazy" />
+        <div>
+          <strong>{author.name}</strong>
+          <time datetime={latestMoment.date.replace(' ', 'T')}>{latestMoment.date}</time>
+          <p>{latestMoment.content}</p>
+        </div>
+      </a>
+    </aside>
+  )}
 </BaseLayout>
+
+<script>
+  const random = document.querySelector<HTMLButtonElement>('#random-post');
+  if (random) {
+    const paths: string[] = JSON.parse(random.dataset.posts ?? '[]');
+    random.hidden = paths.length < 2;
+    let last = -1;
+    random.addEventListener('click', () => {
+      const count = paths.length - Number(last !== -1);
+      let index = Math.floor(Math.random() * count);
+      if (last !== -1 && index >= last) index++;
+      last = index;
+      window.location.assign(paths[index]);
+    });
+  }
+</script>
 
 <style>
   .hero {
-    padding: 34px 32px 24px;
-    margin-bottom: 42px;
+    isolation: isolate;
+    position: relative;
+    display: grid;
+    align-items: center;
+    margin-top: calc(-1 * var(--header-height));
+    height: clamp(490px, 38vw, 780px);
+    background: #dceeff;
   }
-
-  .hero-main {
+  .panorama, .panorama::after, .panorama img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  .panorama { z-index: -1; overflow: hidden; }
+  .panorama img { object-fit: cover; object-position: 57% 50%; }
+  .panorama::after {
+    content: '';
+    background:
+      linear-gradient(180deg, #f6fbffb5, transparent 23%),
+      linear-gradient(0deg, var(--bg-page), transparent 10%),
+      linear-gradient(90deg, #eef6ff30, transparent 58%);
+  }
+  .panorama i {
+    position: absolute;
+    background: white;
+    clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%);
+    width: 18px;
+    height: 23px;
+    animation: twinkle 4s ease-in-out infinite alternate;
+  }
+  .panorama i:nth-of-type(1) { left: 53%; top: 31%; }
+  .panorama i:nth-of-type(2) { left: 89%; top: 27%; animation-delay: -2s; }
+  .panorama i:nth-of-type(3) { left: 47%; top: 54%; animation-delay: -3s; width: 11px; }
+  .panorama i:nth-of-type(4) { left: 77%; top: 40%; animation-delay: -1s; width: 9px; }
+  .panorama i:nth-of-type(5) { left: 6%; top: 58%; animation-delay: -1s; }
+  .panorama i:nth-of-type(6) { left: 36%; top: 22%; animation-delay: -2.5s; width: 12px; }
+  @keyframes twinkle {
+    0%, 15% { opacity: .18; transform: scale(.5); }
+    80%, 100% { opacity: 1; transform: scale(1.1); }
+  }
+  .introduction { margin-top: 24px; width: fit-content; color: var(--ink); }
+  .signature {
     display: flex;
-    align-items: flex-start;
-    gap: 28px;
+    align-items: center;
+    gap: 15px;
+    font: 400 clamp(1.85rem, 2.5vw, 2.8rem)/1.2 Allura, 'Segoe Script', cursive;
+    color: #285ca3;
   }
-
-  .hero-avatar-wrap {
-    flex-shrink: 0;
-    padding: 5px;
-    border-radius: 24px;
-    background: var(--bg-surface-soft);
-    border: 1px solid var(--border);
+  .signature::after {
+    content: '';
+    width: 54px;
+    height: 1px;
+    background: linear-gradient(to right, #437acd, transparent);
+  }
+  h1 {
+    position: relative;
+    color: var(--ink);
+    width: fit-content;
+    margin: 5px 0 17px -.028em;
+    font: 700 clamp(4rem, 5.45vw, 6.4rem)/1.22 var(--font-title);
+    letter-spacing: .09em;
+  }
+  h1 span {
+    position: absolute;
+    left: 100%;
+    top: -.1em;
+    color: #4773c8;
+    line-height: 0;
+  }
+  .introduction p {
+    margin: 0;
+    font-size: clamp(1.04rem, 1.28vw, 1.32rem);
+    letter-spacing: .075em;
+    color: #294669;
+  }
+  .hero-actions { display: flex; align-items: center; gap: 16px; margin-top: clamp(24px, 2.25vw, 42px); }
+  .hero-actions > * {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: .99rem;
+    font-weight: 500;
+    line-height: 1.4;
+    letter-spacing: .04em;
+    gap: 10px;
+    border: 1px solid #fff;
+    border-radius: var(--radius-pill);
+    padding: 0 24px;
+    min-height: 48px;
+    background: #ffffffc7;
+    color: var(--ink);
+    box-shadow: 0 5px 20px #234d7a12;
+    transition: transform var(--transition), background-color var(--transition), box-shadow var(--transition);
+  }
+  .hero-actions .primary {
+    color: #fff;
+    background: #2c63bd;
+    border-color: transparent;
+    box-shadow: 0 6px 18px #245caa38;
+  }
+  .hero-actions > *:hover { transform: translateY(-2px); box-shadow: var(--shadow-md); background: white; }
+  .hero-actions .primary:hover { background: var(--accent-hover); }
+  .posts { padding-top: clamp(28px, 2.65vw, 46px); }
+  .section-head, .section-head h2, .section-head a { display: flex; align-items: center; }
+  .section-head { justify-content: space-between; margin-bottom: 22px; }
+  .section-head h2 {
+    font: 700 1.62rem/1.4 var(--font-title);
+    letter-spacing: .065em;
+    gap: 10px;
+    margin: 0;
+  }
+  .section-head h2 :global(svg) { color: #477bcd; }
+  .section-head a { color: var(--text-secondary); gap: 8px; font-size: .94rem; min-height: 40px; }
+  .section-head a:hover { color: var(--accent); }
+  .section-head a svg { transition: transform var(--transition); }
+  .section-head a:hover svg { transform: translateX(4px); }
+  .home-columns {
+    --gap: 26px;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--gap);
+  }
+  .home-columns > section { display: flex; flex-direction: column; }
+  .posts-grid { display: grid; flex: 1; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap); }
+  .moment { margin-top: 48px; }
+  .moment-entry {
+    display: flex;
+    gap: 18px;
+    border-radius: var(--radius-md);
+    padding: 28px;
+    background: linear-gradient(90deg, #fff 53%, #f2faffeb 67%, transparent 92%), url('/images/observatory.webp') right 60% / auto 180% no-repeat, var(--bg-surface-soft);
     box-shadow: var(--shadow-sm);
   }
-
-  .hero-avatar {
-    width: 104px;
-    height: 104px;
-    border-radius: 19px;
-    object-fit: cover;
+  .moment-entry img { border-radius: 50%; object-fit: cover; flex: none; align-self: start; }
+  .moment-entry div { max-width: 62%; }
+  .moment-entry time { color: var(--text-muted); font-size: .85rem; margin-left: 12px; }
+  .moment-entry p { color: var(--text-secondary); margin: 6px 0 0; }
+  .moment-entry:hover p { color: var(--accent); }
+  @media (min-width: 2100px) {
+    .hero { height: 36vw; }
+    .introduction { margin-left: -5vw; }
   }
-
-  .hero-content {
-    flex: 1;
-    min-width: 0;
+  @media (max-width: 1050px) {
+    .home-columns { --gap: 18px; grid-template-columns: minmax(0, 1fr); row-gap: 32px; }
+    .introduction { padding-left: 3%; }
+    .hero { height: 462px; }
+    .panorama img { object-position: 60% center; }
   }
-
-  .hero-status {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    padding: 4px 12px;
-    border-radius: var(--radius-pill);
-    background: var(--accent-soft);
-    color: var(--accent);
-    font-size: 0.8rem;
-    font-weight: 500;
-    margin-bottom: 12px;
+  @media (max-width: 820px) {
+    .hero { height: 424px; }
+    .panorama img { object-position: 63% center; }
+    .introduction { padding-left: 0; }
+    h1 { font-size: 3.35rem; }
+    .introduction p { font-size: .94rem; letter-spacing: .015em; }
+    .hero-actions > * { min-height: 43px; font-size: .925rem; padding: 0 18px; }
+    .home-columns { --gap: 16px; }
+    .moment-entry { background: var(--bg-surface); padding: 20px; }
+    .moment-entry div { max-width: none; }
   }
-
-  .status-dot {
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: var(--accent);
-    box-shadow: 0 0 0 3px rgba(196, 99, 62, 0.22);
-  }
-
-  .hero-greeting {
-    font-size: 1.72rem;
-    margin: 0 0 10px;
-  }
-
-  .hero-bio {
-    margin: 0 0 18px;
-    color: var(--text-secondary);
-    font-size: 0.98rem;
-    line-height: 1.8;
-  }
-
-  .hero-bottom {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 12px;
-  }
-
-  .hero-interests {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-
-  .interest-chip {
-    font-size: 0.8rem;
-    padding: 3px 11px;
-    border-radius: var(--radius-pill);
-    background: var(--bg-surface-soft);
-    color: var(--text-secondary);
-    border: 1px solid var(--border);
-  }
-
-  .hero-socials {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-  }
-
-  .social-link {
-    font-size: 0.86rem;
-    color: var(--accent);
-    font-weight: 500;
-    transition: color var(--transition);
-  }
-
-  .social-link:hover {
-    color: var(--accent-hover);
-    text-decoration: underline;
-    text-underline-offset: 4px;
-  }
-
-  .hero-moment-strip {
-    margin-top: 24px;
-    padding: 12px 16px;
-    border-radius: var(--radius-sm);
-    background: var(--bg-surface-soft);
-    border: 1px dashed var(--border-strong);
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    font-size: 0.88rem;
-    transition: border-color var(--transition), background var(--transition);
-  }
-
-  .hero-moment-strip:hover {
-    border-color: var(--accent);
-    background: var(--bg-surface-hover);
-  }
-
-  .moment-pill {
-    flex-shrink: 0;
-    font-size: 0.76rem;
-    font-weight: 600;
-    padding: 2px 9px;
-    border-radius: var(--radius-pill);
-    background: var(--bg-surface);
-    color: var(--accent);
-    border: 1px solid var(--border);
-  }
-
-  .moment-preview {
-    flex: 1;
-    min-width: 0;
-    color: var(--text-secondary);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .moment-more {
-    flex-shrink: 0;
-    color: var(--accent);
-    font-size: 0.82rem;
-    font-weight: 500;
-  }
-
-  .section-head {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 12px;
-    margin-bottom: 20px;
-  }
-
-  .section-title {
-    font-size: 1.38rem;
-    margin: 0;
-    display: inline-flex;
-    align-items: center;
-    gap: 10px;
-  }
-
-  .section-title::before {
-    content: '';
-    width: 6px;
-    height: 20px;
-    border-radius: 999px;
-    background: var(--accent);
-  }
-
-  .section-link {
-    font-size: 0.88rem;
-    color: var(--text-muted);
-    transition: color var(--transition);
-  }
-
-  .section-link:hover {
-    color: var(--accent);
-  }
-
-  .posts-list {
-    display: flex;
-    flex-direction: column;
-    gap: 20px;
-  }
-
-  @media (max-width: 680px) {
+  @media (max-width: 720px) {
     .hero {
-      padding: 26px 20px 20px;
+      background: linear-gradient(165deg, #d1e6ff, #edf7ff 60%);
+      height: clamp(560px, 122vw, 655px);
+      align-items: start;
     }
-
-    .hero-main {
-      flex-direction: column;
-      gap: 18px;
-    }
-
-    .hero-avatar {
-      width: 82px;
-      height: 82px;
-    }
-
-    .hero-greeting {
-      font-size: 1.42rem;
-    }
-
-    .moment-more {
-      display: none;
-    }
+    .panorama { top: auto; height: 55%; }
+    .panorama img { object-position: 74% center; }
+    .panorama::after { background: linear-gradient(to bottom, #e0efff, transparent 27%), linear-gradient(0deg, var(--bg-page), transparent 13%); }
+    .panorama i:nth-of-type(1), .panorama i:nth-of-type(3), .panorama i:nth-of-type(6) { display: none; }
+    .panorama { mask-image: linear-gradient(transparent, black 22%); }
+    .introduction { margin: 87px auto 0; text-align: center; }
+    .signature { font-size: 1.7rem; justify-content: center; }
+    .signature::after { display: none; }
+    h1 { margin: 6px auto 12px; font-size: clamp(2.7rem, 12.4vw, 3.75rem); padding-left: .09em; }
+    h1 span :global(svg) { width: 23px; height: 23px; }
+    .introduction p { font-size: clamp(.78rem, 3.65vw, 1rem); letter-spacing: .01em; }
+    .hero-actions { margin-top: 19px; justify-content: center; gap: 12px; }
+    .hero-actions > * { min-height: 42px; font-size: .9rem; gap: 7px; padding: 0 16px; }
+    .section-head h2 { font-size: 1.32rem; gap: 8px; }
+    .section-head a { font-size: .85rem; }
+    .section-head { margin-bottom: 15px; }
+    .posts { padding-top: 16px; }
+    .home-columns { grid-template-columns: minmax(0, 1fr); gap: 32px; }
+    .posts-grid { grid-template-columns: minmax(0, 1fr); gap: 22px; }
+    .moment { margin-top: 32px; }
+    .moment-entry { gap: 12px; padding: 18px; font-size: .92rem; }
+    .moment-entry img { width: 34px; }
+    .moment-entry time { display: block; margin: 0; }
   }
 </style>

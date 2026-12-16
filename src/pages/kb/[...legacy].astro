@@ -1,0 +1,24 @@
+---
+import { sitePath } from '../../utils/site-path';
+import { KNOWLEDGE_SECTIONS } from '../../data/knowledge';
+
+export function getStaticPaths() {
+  return [
+    ...KNOWLEDGE_SECTIONS.map(({ id, title }) => ({
+      params: { legacy: id }, props: { href: '/kb/?category=' + encodeURIComponent(title) },
+    })),
+    { params: { legacy: 'references/roxy-ai' }, props: { href: '/posts/roxy-ai-guide-index/' } },
+  ];
+}
+const href = sitePath(Astro.props.href);
+---
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="robots" content="noindex" />
+    <meta http-equiv="refresh" content={'0;url=' + href} />
+    <title>打开笔记</title>
+  </head>
+  <body><a href={href}>查看笔记</a></body>
+</html>

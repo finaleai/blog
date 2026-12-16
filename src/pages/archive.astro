@@ -1,60 +1,98 @@
 ---
+import { sitePath } from '../utils/site-path';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { estimateReadingTime, formatDateShort, getPublishedPosts } from '../utils/posts';
 
-const posts = await getPublishedPosts();
+const posts = (await getPublishedPosts()).filter(post => post.data.section === 'blog');
+const sortedPosts = [...posts].sort((a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf());
+const years = new Map<number, typeof posts>();
+const tags = new Map<string, number>();
+const categories = new Set<string>();
 
-// 统计所有标签及对应文章数
-const tagMap = new Map<string, number>();
-for (const post of posts) {
-  for (const tag of post.data.tags) {
-    tagMap.set(tag, (tagMap.get(tag) || 0) + 1);
+for (const post of sortedPosts) {
+  const year = post.data.pubDate.getUTCFullYear();
+  if (!years.has(year)) years.set(year, []);
+  years.get(year)?.push(post);
+  categories.add(post.data.category);
+  for (const tag of new Set(post.data.tags)) {
+    tags.set(tag, (tags.get(tag) ?? 0) + 1);
   }
 }
-const allTags = Array.from(tagMap.entries()).sort((a, b) => b[1] - a[1]);
 
-// 按年份分组（按时间纯倒序）
-const sortedByDate = [...posts].sort(
-  (a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf()
-);
-const yearMap = new Map<number, typeof posts>();
-for (const post of sortedByDate) {
-  const y = post.data.pubDate.getUTCFullYear();
-  if (!yearMap.has(y)) yearMap.set(y, []);
-  yearMap.get(y)!.push(post);
-}
-const groupedYears = Array.from(yearMap.entries()).sort((a, b) => b[0] - a[0]);
+const topics = [...tags].sort(([a, aCount], [b, bCount]) => bCount - aCount || a.localeCompare(b, 'zh-CN'));
+const categoryOptions = [...categories].sort((a, b) => a.localeCompare(b, 'zh-CN'));
 ---
 
-<BaseLayout title="归档与标签" description="按时间线与主题标签翻阅所有历史文章。">
-  <header class="page-header">
-    <h1>归档与标签</h1>
-    <p>共记录了 {posts.length} 篇文章，按时间与主题收藏于此。点击下方标签可以随时筛选。</p>
+<BaseLayout title="博客" description="生活里的感受、思考和想与你分享的事。">
+  <header class="page-header desk">
+    <h1>博客</h1>
+    <p>生活里的感受、思考和想与你分享的事。</p>
   </header>
 
-  <!-- 标签筛选云 -->
-  <section class="tags-panel journal-card" aria-label="按标签筛选">
-    <div class="tags-head">
-      <span class="tags-label">主题标签</span>
-      <span class="filter-status" id="filter-status">显示全部 {posts.length} 篇</span>
+  <form class="archive-filters journal-card" id="archive-filters" aria-label="筛选博客" hidden>
+    <div class="archive-controls">
+      <label class="archive-field archive-query">
+        <span>关键词</span>
+        <input name="q" type="search" placeholder="标题、简介或标签" maxlength="160" autocomplete="off" />
+      </label>
+      <label class="archive-field">
+        <span>分类</span>
+        <span class="archive-select">
+          <select name="category">
+            <option value="">全部分类</option>
+            {categoryOptions.map((category) => <option value={category}>{category}</option>)}
+          </select>
+        </span>
+      </label>
+      <label class="archive-field">
+        <span>年份</span>
+        <span class="archive-select">
+          <select name="year">
+            <option value="">全部年份</option>
+            {[...years.keys()].map((year) => <option value={String(year)}>{year}</option>)}
+          </select>
+        </span>
+      </label>
+      <label class="archive-field">
+        <span>排序</span>
+        <span class="archive-select">
+          <select name="sort">
+            <option value="">最新优先</option>
+            <option value="oldest">最早优先</option>
+          </select>
+        </span>
+      </label>
     </div>
-    <div class="tags-cloud" id="tags-cloud">
-      <button type="button" class="tag-pill active" data-tag="">
-        全部 ({posts.length})
-      </button>
-      {allTags.map(([tag, count]) => (
-        <button type="button" class="tag-pill" data-tag={tag}>
-          #{tag} <span class="tag-count">{count}</span>
-        </button>
-      ))}
-    </div>
-  </section>
 
-  <!-- 按年份时间线 -->
+    {topics.length > 0 && (
+      <fieldset class="archive-topics">
+        <legend>主题标签</legend>
+        <div class="archive-tags">
+          <button type="button" class="tag-pill" data-archive-tag="" aria-pressed="true">全部</button>
+          {topics.map(([tag, count]) => (
+            <button type="button" class="tag-pill" data-archive-tag={tag} aria-pressed="false">
+              #{tag} <span class="tag-count">{count}</span>
+            </button>
+          ))}
+        </div>
+      </fieldset>
+    )}
+
+    <div class="archive-filter-footer">
+      <p id="archive-status" role="status">显示全部 {posts.length} 篇文章</p>
+      <button type="button" class="archive-clear" data-archive-clear hidden>清除筛选</button>
+    </div>
+  </form>
+
+  <div class="archive-empty journal-card" id="archive-empty" hidden={posts.length !== 0}>
+    <h2>{posts.length ? '没有符合筛选条件的文章' : '这里还没有文章'}</h2>
+    {posts.length > 0 && <p>可以换个关键词，或调整上方的筛选条件。</p>}
+  </div>
+
   <div class="timeline" id="archive-timeline">
-    {groupedYears.map(([year, yearPosts]) => (
-      <section class="year-group" data-year-group>
-        <h2 class="year-heading">
+    {[...years].map(([year, yearPosts]) => (
+      <section class="year-group" data-archive-year={String(year)} aria-labelledby={'archive-year-' + year}>
+        <h2 class="year-heading" id={'archive-year-' + year}>
           <span>{year}</span>
           <span class="year-line" aria-hidden="true"></span>
         </h2>
@@ -62,26 +100,31 @@ const groupedYears = Array.from(yearMap.entries()).sort((a, b) => b[0] - a[0]);
         <ul class="archive-list">
           {yearPosts.map((post) => {
             const { minutes } = estimateReadingTime(post.body);
+            const { title, description, category, pubDate, tags } = post.data;
             return (
               <li
                 class="archive-row journal-card journal-card-interactive"
-                data-tags={post.data.tags.join(',')}
+                data-archive-category={category}
+                data-archive-tags={JSON.stringify(tags)}
+                data-archive-title={title}
+                data-archive-description={description}
               >
-                <a href={`/posts/${post.id}`} class="archive-link">
-                  <time class="archive-date" datetime={post.data.pubDate.toISOString()}>
-                    {formatDateShort(post.data.pubDate).slice(5)}
+                <a href={sitePath('/posts/' + post.id)} class="archive-link">
+                  <time class="archive-date" datetime={pubDate.toISOString().slice(0, 10)}>
+                    {formatDateShort(pubDate).slice(5)}
                   </time>
                   <div class="archive-main">
                     <div class="archive-title-line">
-                      <span class="category-badge">{post.data.category}</span>
-                      <span class="archive-title">{post.data.title}</span>
+                      <span class="category-badge">{category}</span>
+                      <span class="archive-title">{title}</span>
                     </div>
+                    <p class="archive-description">{description}</p>
                     <div class="archive-sub">
                       <span>约 {minutes} 分钟阅读</span>
-                      {post.data.tags.length > 0 && (
+                      {tags.length > 0 && (
                         <>
-                          <span class="sep">·</span>
-                          <span>{post.data.tags.map((t) => `#${t}`).join('  ')}</span>
+                          <span aria-hidden="true">·</span>
+                          <span>{tags.map((tag) => '#' + tag).join('  ')}</span>
                         </>
                       )}
                     </div>
@@ -96,108 +139,330 @@ const groupedYears = Array.from(yearMap.entries()).sort((a, b) => b[0] - a[0]);
   </div>
 </BaseLayout>
 
-<script is:inline>
-  (function () {
-    var buttons = Array.prototype.slice.call(document.querySelectorAll('#tags-cloud [data-tag]'));
-    var rows = Array.prototype.slice.call(document.querySelectorAll('.archive-row'));
-    var yearGroups = Array.prototype.slice.call(document.querySelectorAll('[data-year-group]'));
-    var statusEl = document.getElementById('filter-status');
+<script>
+  import { getSearchTerms, normalizeSearchText } from '../utils/site-search';
 
-    function applyTag(tag) {
-      buttons.forEach(function (btn) {
-        if ((btn.getAttribute('data-tag') || '') === tag) {
-          btn.classList.add('active');
-        } else {
-          btn.classList.remove('active');
-        }
+  const form = document.querySelector<HTMLFormElement>('#archive-filters');
+  const timeline = document.getElementById('archive-timeline');
+  const status = document.getElementById('archive-status');
+  const empty = document.getElementById('archive-empty');
+
+  if (form && timeline && status && empty && timeline.childElementCount) {
+    initArchive(form, timeline, status, empty);
+  }
+
+  function initArchive(form: HTMLFormElement, timeline: HTMLElement, status: HTMLElement, empty: HTMLElement) {
+    const query = form.querySelector<HTMLInputElement>('input[name="q"]');
+    const category = form.querySelector<HTMLSelectElement>('select[name="category"]');
+    const year = form.querySelector<HTMLSelectElement>('select[name="year"]');
+    const sort = form.querySelector<HTMLSelectElement>('select[name="sort"]');
+    const clear = form.querySelector<HTMLButtonElement>('[data-archive-clear]');
+    if (!query || !category || !year || !sort || !clear) return;
+
+    const tagButtons = [...form.querySelectorAll<HTMLButtonElement>('[data-archive-tag]')];
+    const knownTags = new Set(tagButtons.map((button) => button.dataset.archiveTag));
+    const groups = [...timeline.querySelectorAll<HTMLElement>('[data-archive-year]')].map((group) => {
+      const list = group.querySelector('ul');
+      const rows = [...group.querySelectorAll<HTMLElement>('[data-archive-category]')].map((row) => {
+        const { archiveCategory = '', archiveTitle = '', archiveDescription = '', archiveTags = '[]' } = row.dataset;
+        const tags = JSON.parse(archiveTags) as string[];
+
+        return {
+          row,
+          category: archiveCategory,
+          tags,
+          text: normalizeSearchText([archiveTitle, archiveDescription, archiveCategory, ...tags].join(' ')),
+        };
       });
 
-      var visibleCount = 0;
-      rows.forEach(function (row) {
-        var rowTags = (row.getAttribute('data-tags') || '').split(',').filter(Boolean);
-        var match = !tag || rowTags.indexOf(tag) !== -1;
-        row.style.display = match ? '' : 'none';
-        if (match) visibleCount++;
-      });
-
-      yearGroups.forEach(function (group) {
-        var visibleInYear = group.querySelectorAll('.archive-row:not([style*="display: none"])').length;
-        group.style.display = visibleInYear > 0 ? '' : 'none';
-      });
-
-      if (statusEl) {
-        statusEl.textContent = tag
-          ? '标签 #' + tag + ' 下共 ' + visibleCount + ' 篇'
-          : '显示全部 ' + visibleCount + ' 篇';
-      }
-    }
-
-    buttons.forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        var tag = btn.getAttribute('data-tag') || '';
-        applyTag(tag);
-        var url = new URL(window.location.href);
-        if (tag) url.searchParams.set('tag', tag);
-        else url.searchParams.delete('tag');
-        window.history.replaceState({}, '', url);
-      });
+      return { group, list, rows };
     });
 
-    // 支持从文章标签链接跳转进来时自动筛选 ?tag=xxx
-    var initialTag = new URLSearchParams(window.location.search).get('tag') || '';
-    if (initialTag) {
-      applyTag(initialTag);
+    const total = groups.reduce((count, { rows }) => count + rows.length, 0);
+    let tag = '';
+    let oldestFirst = false;
+    let historyTimer: number | undefined;
+
+    function applyFilters(query: string, category: string, year: string, sort: string) {
+      const terms = getSearchTerms(query);
+      const hasQuery = Boolean(query.trim());
+      const hasFilters = Boolean(hasQuery || category || year || tag);
+      const newOrder = sort === 'oldest';
+      let visibleCount = 0;
+
+      if (oldestFirst !== newOrder) {
+        const sortedGroups = newOrder ? [...groups].reverse() : groups;
+        for (const { group, list, rows } of sortedGroups) {
+          timeline.append(group);
+          const sortedRows = newOrder ? [...rows].reverse() : rows;
+          list?.append(...sortedRows.map(({ row }) => row));
+        }
+        oldestFirst = newOrder;
+      }
+
+      for (const { group, rows } of groups) {
+        let matchesInYear = 0;
+
+        for (const entry of rows) {
+          const matches = (!category || entry.category === category)
+            && (!year || group.dataset.archiveYear === year)
+            && (!tag || entry.tags.includes(tag))
+            && (!hasQuery || terms.length > 0)
+            && terms.every((term) => entry.text.includes(term));
+          entry.row.hidden = !matches;
+          if (matches) matchesInYear += 1;
+        }
+
+        group.hidden = matchesInYear === 0;
+        visibleCount += matchesInYear;
+      }
+
+      for (const button of tagButtons) {
+        button.setAttribute('aria-pressed', String(button.dataset.archiveTag === tag));
+      }
+
+      status.textContent = hasFilters ? '显示 ' + visibleCount + ' / ' + total + ' 篇文章' : '显示全部 ' + total + ' 篇文章';
+      empty.hidden = visibleCount > 0;
+      if (clear) clear.hidden = !hasFilters && !newOrder;
     }
-  })();
+
+    function syncHistory() {
+      if (!query || !category || !year || !sort) return;
+      window.clearTimeout(historyTimer);
+      const url = new URL(window.location.href);
+      const next = { q: query.value.trim(), category: category.value, year: year.value, tag, sort: sort.value };
+      for (const [key, value] of Object.entries(next)) {
+        if (value) url.searchParams.set(key, value);
+        else url.searchParams.delete(key);
+      }
+      if (url.href !== window.location.href) window.history.pushState(null, '', url);
+    }
+
+    function updateFilters() {
+      if (query && category && year && sort) applyFilters(query.value, category.value, year.value, sort.value);
+    }
+
+    function restoreFilters() {
+      if (!query || !category || !year || !sort) return;
+      window.clearTimeout(historyTimer);
+      const params = new URLSearchParams(window.location.search);
+      query.value = (params.get('q') ?? '').slice(0, query.maxLength);
+      for (const select of [category, year, sort]) {
+        const value = params.get(select.name);
+        select.value = Array.from(select.options).some((option) => option.value === value) ? value ?? '' : '';
+      }
+      const linkTag = params.get('tag') ?? '';
+      tag = knownTags.has(linkTag) ? linkTag : '';
+      updateFilters();
+    }
+
+    function handleQueryChange() {
+      window.clearTimeout(historyTimer);
+      updateFilters();
+      historyTimer = window.setTimeout(syncHistory, 320);
+    }
+
+    query.addEventListener('input', (event) => {
+      if (!(event as InputEvent).isComposing) handleQueryChange();
+    });
+    query.addEventListener('compositionend', handleQueryChange);
+    query.addEventListener('change', syncHistory);
+
+    for (const select of [category, year, sort]) {
+      select.addEventListener('change', () => {
+        updateFilters();
+        syncHistory();
+      });
+    }
+
+    for (const button of tagButtons) {
+      button.addEventListener('click', () => {
+        const nextTag = button.dataset.archiveTag ?? '';
+        tag = nextTag === tag ? '' : nextTag;
+        updateFilters();
+        syncHistory();
+      });
+    }
+
+    clear.addEventListener('click', () => {
+      form.reset();
+      tag = '';
+      query.focus();
+      updateFilters();
+      syncHistory();
+    });
+
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      updateFilters();
+      syncHistory();
+    });
+
+    window.addEventListener('popstate', restoreFilters);
+    restoreFilters();
+    form.hidden = false;
+  }
 </script>
 
 <style>
-  .tags-panel {
-    padding: 20px 24px;
-    margin-bottom: 34px;
+  .archive-filters {
+    padding: 20px 24px 14px;
+    margin-bottom: 30px;
   }
 
-  .tags-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: 14px;
-    font-size: 0.88rem;
+  .archive-controls {
+    display: grid;
+    grid-template-columns: 1.8fr repeat(3, minmax(0, 1fr));
+    gap: 12px;
   }
 
-  .tags-label {
-    font-family: var(--font-serif);
+  .archive-field {
+    display: grid;
+    align-content: start;
+    gap: 5px;
+    color: var(--text-secondary);
+    font-size: 0.875rem;
     font-weight: 600;
+  }
+
+  .archive-field input,
+  .archive-field select {
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    padding: 8px 11px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    background: var(--bg-surface);
     color: var(--text-primary);
+    font: inherit;
+    font-weight: 400;
   }
 
-  .filter-status {
-    color: var(--text-muted);
-    font-size: 0.84rem;
+  .archive-field input::placeholder {
+    color: var(--text-secondary);
   }
 
-  .tags-cloud {
+  .archive-select {
+    position: relative;
+  }
+
+  .archive-field select {
+    appearance: none;
+    padding-inline-end: 25px;
+  }
+
+  .archive-select::after {
+    content: '';
+    position: absolute;
+    inset-inline-end: 12px;
+    top: calc(50% - 4px);
+    width: 7px;
+    height: 7px;
+    border-right: 1.5px solid var(--text-secondary);
+    border-bottom: 1.5px solid var(--text-secondary);
+    transform: rotate(45deg);
+    pointer-events: none;
+  }
+
+  .archive-topics {
+    min-width: 0;
+    margin: 14px 0 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .archive-topics legend {
+    margin-bottom: 5px;
+    padding: 0;
+    color: var(--text-secondary);
+    font-size: 0.875rem;
+    font-weight: 600;
+  }
+
+  .archive-tags {
     display: flex;
     flex-wrap: wrap;
-    gap: 9px;
+    gap: 7px;
+  }
+
+  .archive-tags .tag-pill {
+    min-height: 36px;
+    font-size: 0.875rem;
+  }
+
+  .archive-tags .tag-pill[aria-pressed='true'] {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    color: var(--text-primary);
+    font-weight: 600;
   }
 
   .tag-count {
-    opacity: 0.68;
-    font-size: 0.74rem;
+    padding-inline-start: 2px;
+    color: var(--text-secondary);
+    font-size: 0.75rem;
+  }
+
+  .archive-filter-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    min-height: 41px;
+    margin-top: 10px;
+    border-top: 1px dashed var(--border-strong);
+  }
+
+  .archive-filter-footer p {
+    margin: 0;
+    color: var(--text-secondary);
+    font-size: 0.875rem;
+  }
+
+  .archive-clear {
+    min-height: 36px;
+    padding: 4px 8px;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--text-primary);
+    font: inherit;
+    font-size: 0.875rem;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  .archive-clear:hover {
+    background: var(--bg-surface-soft);
+  }
+
+  .archive-empty {
+    padding: 30px 20px;
+    text-align: center;
+  }
+
+  .archive-empty h2 {
+    margin-bottom: 4px;
+    font-size: 1.15rem;
+  }
+
+  .archive-empty p {
+    margin: 0;
+    color: var(--text-secondary);
   }
 
   .year-group {
-    margin-bottom: 34px;
+    margin-bottom: 30px;
   }
 
   .year-heading {
     display: flex;
     align-items: center;
     gap: 14px;
-    font-size: 1.45rem;
-    margin: 0 0 16px;
+    margin: 0 0 14px;
     color: var(--accent);
+    font-size: 1.45rem;
   }
 
   .year-line {
@@ -210,38 +475,32 @@ const groupedYears = Array.from(yearMap.entries()).sort((a, b) => b[0] - a[0]);
     list-style: none;
     margin: 0;
     padding: 0;
-    display: flex;
-    flex-direction: column;
+    display: grid;
     gap: 12px;
   }
 
   .archive-link {
-    display: flex;
-    align-items: flex-start;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
     gap: 18px;
     padding: 16px 20px;
+    border-radius: inherit;
   }
 
   .archive-date {
-    font-family: var(--font-mono);
-    font-size: 0.86rem;
-    color: var(--text-muted);
-    padding-top: 3px;
-    flex-shrink: 0;
     min-width: 52px;
-  }
-
-  .archive-main {
-    flex: 1;
-    min-width: 0;
+    padding-top: 3px;
+    font-family: var(--font-mono);
+    font-size: 0.875rem;
+    color: var(--text-secondary);
   }
 
   .archive-title-line {
     display: flex;
     align-items: center;
     flex-wrap: wrap;
-    gap: 9px;
-    margin-bottom: 6px;
+    gap: 6px 9px;
   }
 
   .archive-title {
@@ -250,29 +509,61 @@ const groupedYears = Array.from(yearMap.entries()).sort((a, b) => b[0] - a[0]);
     font-weight: 600;
     color: var(--text-primary);
     transition: color var(--transition);
+    overflow-wrap: anywhere;
   }
 
   .archive-row:hover .archive-title {
     color: var(--accent);
   }
 
+  .archive-description {
+    margin: 5px 0;
+    color: var(--text-secondary);
+    font-size: 0.9375rem;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+  }
+
   .archive-sub {
-    font-size: 0.82rem;
-    color: var(--text-muted);
     display: flex;
     flex-wrap: wrap;
-    gap: 8px;
+    gap: 4px 8px;
+    color: var(--text-secondary);
+    font-size: 0.875rem;
   }
 
-  .sep {
-    opacity: 0.5;
-  }
+  @media (max-width: 660px) {
+    .archive-filters {
+      padding: 16px;
+    }
 
-  @media (max-width: 600px) {
+    .archive-controls {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px 8px;
+    }
+
+    .archive-query {
+      grid-column: 1 / -1;
+    }
+
+    .archive-field input {
+      font-size: 1rem;
+    }
+
     .archive-link {
-      flex-direction: column;
-      gap: 6px;
-      padding: 15px 16px;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 4px;
+      padding: 13px 16px;
+    }
+
+    .archive-date {
+      padding: 0;
+    }
+  }
+
+  @media (max-width: 370px) {
+    .archive-controls {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
     }
   }
 </style>

@@ -6,3 +6,6 @@ npm-debug.log*
 .env.*
 .DS_Store
 Thumbs.db
+/local-archive/
+
+/项目交接.md
