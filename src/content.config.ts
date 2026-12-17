@@ -14,6 +14,7 @@ const posts = defineCollection({
     category: z.string().optional(),
     tags: z.array(z.string()).default([]),
     tocDepth: z.union([z.literal(2), z.literal(3)]).default(3),
+    showChapterCards: z.boolean().default(true),
     pinned: z.boolean().default(false),
     draft: z.boolean().default(false),
   }).transform(data => ({

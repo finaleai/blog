@@ -11,7 +11,7 @@ const links = SITE_CONFIG.nav.map(({ href, label }) => ({
   <div class="header-inner">
     <a class="brand" href={sitePath('/')} aria-label={SITE_CONFIG.title + '首页'}>
       <img src={sitePath('/favicon.svg')} alt="" width="43" height="43" />
-      {SITE_CONFIG.author.name}
+      {SITE_CONFIG.brand}
     </a>
     <nav class="site-nav" aria-label="主导航">
       {links.map(({href, label, active}) => (

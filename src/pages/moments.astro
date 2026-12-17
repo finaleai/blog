@@ -28,6 +28,10 @@ function monthLabel(month: string): string {
     <p>旅途中的见闻，日常里的小事。</p>
   </header>
 
+  {moments.length === 0 ? (
+    <p class="collection-empty journal-card">还没有随记。</p>
+  ) : (
+  <>
   <form class="collection-controls journal-card" id="moment-filters" aria-label="筛选随记" hidden>
     <div class="collection-fields">
       <label class="collection-label">
@@ -116,6 +120,8 @@ function monthLabel(month: string): string {
     ))}
     <p class="collection-empty journal-card" id="moment-empty" hidden>没有符合当前筛选的随记。</p>
   </div>
+  </>
+  )}
 </BaseLayout>
 
 <script>

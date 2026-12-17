@@ -6,6 +6,7 @@ cover: /images/cover-roxy.webp
 coverAlt: 在星空下使用笔记本电脑的小机器人
 section: notes
 category: 参考资料
+showChapterCards: false
 tags: [Roxy-AI, AI 工具, 教程索引]
 ---
 
