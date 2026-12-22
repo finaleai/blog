@@ -5,7 +5,7 @@ const scopes: { value: SearchType | ''; label: string }[] = [
   { value: '', label: '全部' },
   { value: 'notes', label: '笔记' },
   { value: 'blog', label: '博客' },
-  { value: 'moment', label: '随记' },
+  { value: 'project', label: '项目' },
 ];
 ---
 
@@ -23,7 +23,7 @@ const scopes: { value: SearchType | ''; label: string }[] = [
         class="search-input"
         aria-label="搜索关键词"
         aria-controls="search-results"
-        placeholder="搜索笔记、博客和随记"
+        placeholder="搜索笔记、博客和项目"
         autocomplete="off"
         enterkeyhint="search"
         maxlength="160"
@@ -104,7 +104,7 @@ const scopes: { value: SearchType | ''; label: string }[] = [
       top.className = 'search-result-top';
       const badge = document.createElement('span');
       badge.className = 'search-result-badge';
-      badge.textContent = entry.type === 'moment' ? entry.category : (entry.type === 'notes' ? '笔记' : '博客') + ' / ' + entry.category;
+      badge.textContent = entry.type === 'project' ? entry.category : (entry.type === 'notes' ? '笔记' : '博客') + ' / ' + entry.category;
       const title = document.createElement('span');
       title.className = 'search-result-title';
       highlight(title, entry.title, terms);

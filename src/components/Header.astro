@@ -50,15 +50,12 @@ const links = SITE_CONFIG.nav.map(({ href, label }) => ({
     const header = document.querySelector('.site-header');
     const toggle = document.getElementById('mobile-menu-btn');
     const nav = document.getElementById('mobile-nav');
-    const onScroll = () => header.classList.toggle('scrolled', window.scrollY > 18);
     function setOpen(open) {
       nav.hidden = !open;
       toggle.setAttribute('aria-expanded', String(open));
       toggle.setAttribute('aria-label', open ? '收起导航菜单' : '展开导航菜单');
       header.classList.toggle('expanded', open);
     }
-    onScroll();
-    window.addEventListener('scroll', onScroll, { passive: true });
     setOpen(false);
     toggle.hidden = false;
     toggle.addEventListener('click', () => setOpen(nav.hidden));
@@ -88,11 +85,6 @@ const links = SITE_CONFIG.nav.map(({ href, label }) => ({
     box-shadow: 0 1px 0 var(--border);
     backdrop-filter: blur(18px);
     transition: background-color var(--transition), box-shadow var(--transition);
-  }
-  :global(.is-home) .site-header:not(.scrolled, .expanded) {
-    background: transparent;
-    box-shadow: none;
-    backdrop-filter: none;
   }
   .header-inner {
     height: var(--header-height);

@@ -6,7 +6,7 @@ import { escapeXml, xmlResponse } from '../utils/xml';
 
 export const GET: APIRoute = async () => {
   const posts = await getPublishedPosts();
-  const pages = ['/', '/archive', '/moments', '/kb/'].map((path) => ({ path, updated: undefined }));
+  const pages = ['/', '/archive', '/projects', '/kb/'].map((path) => ({ path, updated: undefined }));
   const entries = [
     ...pages,
     ...posts.map(({ id, data }) => ({ path: `/posts/${id}`, updated: data.updatedDate ?? data.pubDate })),

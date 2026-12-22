@@ -5,7 +5,7 @@ export function sitePath(path: string): string {
   if (!prefix || !path.startsWith('/') || path.startsWith('//')) return path;
   // Use directory URLs directly on Pages, including when a query or fragment follows.
   const pathname = path.split(/[?#]/, 1)[0];
-  const isPage = /^\/(archive|moments|reading|studio|kb|posts\/.+)$/.test(pathname);
+  const isPage = /^\/(archive|projects|moments|reading|studio|kb|posts\/.+)$/.test(pathname);
   return prefix + (isPage && !pathname.endsWith('/') ? path.replace(pathname, pathname + '/') : path);
 }
 

@@ -49,7 +49,6 @@ const ogImageURL = new URL(sitePath(image), SITE_CONFIG.domain);
     <meta property="og:image" content={ogImageURL} />
     <meta property="og:url" content={canonicalURL} />
 
-    {localPath(Astro.url.pathname) === '/' && <link rel="preload" as="font" type="font/ttf" href={sitePath('/fonts/NotoSerifSC-title.ttf')} crossorigin="anonymous" />}
   </head>
   <body class:list={{ 'is-home': localPath(Astro.url.pathname) === '/', 'is-article': localPath(Astro.url.pathname).startsWith('/posts/') }}>
     <a class="skip-link" href="#main-content">跳至正文</a>

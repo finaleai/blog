@@ -227,9 +227,9 @@ h1, h2, h3, h4 {
   mask-image: linear-gradient(90deg, transparent, #000 58%);
   background: var(--scene, url('/images/observatory.webp')) right var(--horizon, 53%) / cover;
 }
-.page-header.train { --scene: url('/images/moments.webp'); --horizon: 72%; }
+.page-header.coast { --scene: url('/images/star-coast.webp'); --horizon: 62%; }
+.page-header.coast::before { width: 100%; }
 .page-header.desk { --scene: url('/images/cover-journal.webp'); --horizon: 66%; }
-.page-header.train p { max-width: 48%; }
 .page-header.desk::before { width: 56%; }
 
 .page-header h1 {
@@ -257,8 +257,7 @@ h1, h2, h3, h4 {
     background-position: 95% center;
     mask-image: linear-gradient(90deg, transparent 0%, #0005 38%, #000 80%);
   }
-  .page-header.train::before { background-position: 87% center; }
-  .page-header p, .page-header.train p { max-width: 60%; font-size: .875rem; }
+  .page-header p { max-width: 60%; font-size: .875rem; }
   .studio-header p { max-width: 74%; }
   .studio-header::before { opacity: .45; }
 }

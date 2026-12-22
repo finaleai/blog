@@ -27,7 +27,7 @@ export default defineConfig({
   devToolbar: { enabled: false },
   integrations: [
     sitemap({
-      filter: (page) => !/^(?:studio|reading|offline\.html|kb\/.+)\/?$/.test(new URL(page).pathname.slice(base.length)),
+      filter: (page) => !/^(?:studio|moments|reading|offline\.html|kb\/.+)\/?$/.test(new URL(page).pathname.slice(base.length)),
     }),
   ],
   vite: { plugins: [localStudioPlugin()] },

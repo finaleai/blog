@@ -1,4 +1,4 @@
-export type SearchType = 'blog' | 'notes' | 'moment';
+export type SearchType = 'blog' | 'notes' | 'project';
 
 export interface SearchEntry {
   type: SearchType;

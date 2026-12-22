@@ -2,7 +2,7 @@ import { sitePath } from '../utils/site-path';
 import type { APIRoute } from 'astro';
 import { formatDateShort, getPublishedPosts, stripMarkdown } from '../utils/posts';
 import type { SearchEntry } from '../utils/site-search';
-import { MOMENTS } from '../data/moments';
+import { repositories, experiments } from '../data/projects';
 
 export const GET: APIRoute = async () => {
   const posts = await getPublishedPosts();
@@ -18,17 +18,17 @@ export const GET: APIRoute = async () => {
     content: stripMarkdown(post.body),
   }));
 
-  const momentEntries = MOMENTS.map<SearchEntry>((m) => ({
-    type: 'moment',
-    title: m.mood,
-    description: m.content,
-    category: m.kind === 'travel' ? '旅行手记' : '随记',
-    tags: m.location ? [m.location] : [],
-    date: m.date.slice(0, 10).replace(/-/g, '.'),
-    url: sitePath(`/moments#${m.id}`),
+  const projectEntries = [...experiments, ...repositories].map<SearchEntry>((item) => ({
+    type: 'project',
+    title: item.title,
+    description: item.description,
+    category: 'category' in item ? 'GitHub 项目' : '光学演示',
+    tags: ['category' in item ? item.category : '光子芯片', item.id],
+    date: '',
+    url: sitePath('/projects#' + item.id),
   }));
 
-  return new Response(JSON.stringify([...postEntries, ...momentEntries]), {
+  return new Response(JSON.stringify([...postEntries, ...projectEntries]), {
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
     },
