@@ -4,7 +4,6 @@ export const repositories = [
   { id: 'tidytrail', title: 'TidyTrail', category: 'Windows', description: '从一堆子文件夹里找出指定类型的文件，集中整理到一起。整理后还能按记录撤销。' },
   { id: 'LaunchLens', title: 'LaunchLens', category: 'Windows', description: '看看哪些程序在后台运行、占了多少资源，再查查它们是怎么启动的。' },
   { id: 'creative-discovery', title: 'Creative Discovery', category: 'Codex', description: '给 Codex 一个研究问题，让它列出不同解法，再一起检查哪些想法值得做实验。支持中英文。' },
-  { id: 'blog', title: '拾光手账', category: '网站', description: '你正在读的这个网站。用 Markdown 写文章，读者可以搜索、收藏，或把长文存到本地慢慢看。' },
 ];
 
 export const experiments = [

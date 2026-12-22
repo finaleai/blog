@@ -1,20 +1,17 @@
 ---
 import { sitePath } from '../utils/site-path';
 import { SITE_CONFIG } from '../site.config';
-const year = new Date().getFullYear();
-const { author, footer, title } = SITE_CONFIG;
+const { author } = SITE_CONFIG;
 ---
 <footer class="site-footer">
   <div class="container-wide">
     <a class="credit" href={sitePath('/')}>
       <img src={sitePath('/favicon.svg')} width="31" height="31" alt="" />
-      © {year > footer.since ? footer.since + ' – ' : ''}{year} {author.name} · {title}
+      {author.name}
     </a>
     <nav aria-label="页脚导航">
       <a href={author.github}>GitHub</a>
-      <a href="https://github.com/finaleai/blog">网站源码</a>
-      <a href={sitePath('/rss.xml')}>RSS 订阅</a>
-      <a href={sitePath('/studio')}>写作工作台</a>
+      <span>qq:{author.qq}</span>
     </nav>
   </div>
 </footer>

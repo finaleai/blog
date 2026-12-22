@@ -7,7 +7,8 @@ export const SITE_CONFIG = {
   language: 'zh-CN',
   cover: '/images/star-coast.webp',
   author: {
-    name: 'Finale',
+    name: 'Finaleai',
+    qq: '2741051016',
     avatar: '/images/finale.webp',
     github: 'https://github.com/finaleai',
   },
@@ -17,5 +18,4 @@ export const SITE_CONFIG = {
     { label: '博客', href: '/archive' },
     { label: '项目', href: '/projects' },
   ],
-  footer: { since: 2026 },
 } as const;
