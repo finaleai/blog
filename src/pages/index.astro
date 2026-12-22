@@ -12,11 +12,15 @@ const notes = posts.filter(post => post.data.section === 'notes');
 
 <BaseLayout wide>
   <section slot="hero" class="film" aria-label="从一束光出发">
-    <video muted autoplay loop playsinline controls preload="metadata"
-      poster={sitePath('/media/light.jpg')} src={sitePath('/media/light.mp4')}
-      width="1280" height="720" aria-label="薄膜干涉、光子晶体、电子云与黑洞，54 秒无声循环短片">
-      <a href={sitePath('/media/light.mp4')}>观看从一束光出发</a>
+    <video id="light-film" muted autoplay loop playsinline controls preload="metadata"
+      poster={sitePath('/media/light.jpg')} src={sitePath('/media/light-1080p60.mp4')}
+      width="1920" height="1080" aria-label="从薄膜干涉到黑洞，54 秒循环短片">
+      <a href={sitePath('/media/light-1080p60.mp4')}>观看从一束光出发</a>
     </video>
+    <button type="button" aria-controls="light-film" class="reopen" hidden>
+      <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M3 1.5 14 8 3 14.5z"/></svg>
+      展开视频
+    </button>
   </section>
   <section class="posts" id="articles" aria-label="最新博客与笔记">
     <ContinueReading posts={posts} />
@@ -54,9 +58,55 @@ const notes = posts.filter(post => post.data.section === 'notes');
 
 </BaseLayout>
 
+<script>
+  const film = document.querySelector<HTMLVideoElement>('#light-film');
+  const reopen = document.querySelector<HTMLButtonElement>('.film .reopen');
+  if (film && reopen) {
+    function collapse() {
+      if (!film || !reopen || film.hidden || document.fullscreenElement ||
+          document.querySelector('dialog[open], .site-header.expanded') ||
+          film.getBoundingClientRect().bottom <= 0) return false;
+      film.removeAttribute('autoplay');
+      film.pause();
+      film.hidden = true;
+      reopen.hidden = false;
+      return true;
+    }
+
+    window.addEventListener('wheel', event => {
+      if (event.ctrlKey || event.defaultPrevented || event.deltaY <= Math.abs(event.deltaX)) return;
+      if (collapse() && event.cancelable) event.preventDefault();
+    }, { passive: false });
+
+    let startY = 0;
+    window.addEventListener('touchstart', event => {
+      startY = event.touches[0].clientY;
+    }, { passive: true });
+    window.addEventListener('touchmove', event => {
+      if (event.touches.length === 1 && startY - event.touches[0].clientY > 8) collapse();
+    }, { passive: true });
+
+    reopen.addEventListener('click', () => {
+      reopen.hidden = true;
+      film.hidden = false;
+      film.muted = true;
+      film.focus({ preventScroll: true });
+      window.scrollTo({ top: 0, behavior: 'instant' });
+      film.play().catch(() => { /* Native controls remain available. */ });
+    });
+  }
+</script>
+
 <style>
   .film { width: min(100%, 1280px, 128svh); margin: 0 auto; }
   video { width: 100%; height: auto; display: block; border-radius: 18px; }
+  video[hidden] { display: none; }
+  .reopen:not([hidden]) {
+    display: flex; align-items: center; gap: 8px; margin: 14px auto 0;
+    border: 1px solid var(--border); border-radius: 24px; padding: 9px 18px;
+    background: var(--bg-surface); color: var(--accent); font-size: .9rem;
+  }
+  .reopen:hover { background: var(--accent-soft); }
   .home-columns .section-head {
     min-height: clamp(94px, 10vw, 132px);
     padding: 16px 22px;
