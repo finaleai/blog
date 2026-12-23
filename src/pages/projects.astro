@@ -1,23 +1,26 @@
 ---
+import { locale } from '../utils/locale';
 import BaseLayout from '../layouts/BaseLayout.astro';
-import { repositories, experiments } from '../data/projects';
+import { projectsFor } from '../data/projects';
 import { sitePath } from '../utils/site-path';
 import { SITE_CONFIG } from '../site.config';
+const { t, en } = locale(Astro.url.pathname);
+const { repositories, experiments } = projectsFor(en);
 const github = SITE_CONFIG.author.github;
 ---
-<BaseLayout title="项目" description="光子芯片仿真短片、独立游戏、实用工具与写作项目。" wide>
+<BaseLayout title={t('项目', 'Projects')} description={t('光子芯片仿真短片、独立游戏、实用工具与写作项目。', 'Photonic chip simulations, indie games, utilities and writing projects.')} wide>
   <header class="page-header">
-    <h1>项目</h1>
-    <p>从芯片里的一束光，到日常用的小工具。</p>
-    <nav><a href="#optics">光学演示 ↓</a><a href="#github">GitHub 项目 ↓</a></nav>
+    <h1>{t('项目', 'Projects')}</h1>
+    <p>{t('从芯片里的一束光，到日常用的小工具。', 'From light on a chip to tools for everyday use.')}</p>
+    <nav><a href="#optics">{t('光学演示 ↓', 'Optics demos ↓')}</a><a href="#github">{t('GitHub 项目 ↓', 'GitHub projects ↓')}</a></nav>
   </header>
   <section id="optics">
-    <h2>光学演示</h2>
-    <p>四段二维电磁仿真，展示光在芯片里怎样转弯、分束和离开。下方数值来自各自的仿真模型。</p>
+    <h2>{t('光学演示', 'Optics demos')}</h2>
+    <p>{t('四段二维电磁仿真，展示光在芯片里怎样转弯、分束和离开。下方数值来自各自的仿真模型。', 'Four 2D electromagnetic simulations show how light turns, splits and leaves a chip. The figures below come from each simulation.')}</p>
     <div class="experiments">
       {experiments.map(item => (
         <article class="journal-card" id={item.id}>
-          <video controls playsinline preload="none" width="1080" height="1920" aria-label={item.title + '仿真'}
+          <video controls playsinline preload="none" width="1080" height="1920" aria-label={item.title + t('仿真', ' simulation')}
             poster={sitePath('/media/' + item.id + '/poster.png')} src={sitePath('/media/' + item.id + '/demo.mp4')}></video>
           <div class="copy">
             <h3>{item.title}</h3>
@@ -26,7 +29,7 @@ const github = SITE_CONFIG.author.github;
               {(['poster','first','chart'] as const).map(key => item[key] && (
                 <figure>
                   <img src={sitePath('/media/' + item.id + '/' + key + '.png')} loading="lazy" alt={item.title + ' · ' + item[key]} data-lightbox="true"/>
-                  <figcaption>{{poster:'海报', first:'首帧', chart:'分析图'}[key]}</figcaption>
+                  <figcaption>{{poster:t('海报', 'Poster'), first:t('首帧', 'First frame'), chart:t('分析图', 'Plot')}[key]}</figcaption>
                 </figure>
               ))}
             </div>
@@ -37,7 +40,7 @@ const github = SITE_CONFIG.author.github;
     </div>
   </section>
   <section id="github">
-    <h2>GitHub 项目</h2>
+    <h2>{t('GitHub 项目', 'GitHub projects')}</h2>
     <div class="repos">
       {repositories.map(item => (
         <article class="journal-card copy" id={item.id}>
@@ -45,8 +48,8 @@ const github = SITE_CONFIG.author.github;
           <h3>{item.title}</h3>
           <p>{item.description}</p>
           <nav>
-            <a href={github + '/' + item.id}>查看仓库 ↗</a>
-            {item.demo && <a href={item.demo}>在线试玩 ↗</a>}
+            <a href={github + '/' + item.id}>{t('查看仓库 ↗', 'View repository ↗')}</a>
+            {item.demo && <a href={item.demo}>{t('在线试玩 ↗', 'Play online ↗')}</a>}
           </nav>
         </article>
       ))}

@@ -1,21 +1,25 @@
+---
+import { locale } from '../utils/locale';
+const { t } = locale(Astro.url.pathname);
+---
 <section class="reading-backup journal-card" id="reading-backup" data-reading-backup aria-labelledby="reading-backup-heading" hidden>
-  <h2 id="reading-backup-heading">阅读数据备份</h2>
-  <p id="backup-description">将文章收藏、阅读进度和私人笔记下载为 JSON 文件，可以在另一个浏览器里恢复。</p>
+  <h2 id="reading-backup-heading">{t('阅读数据备份', 'Back up reading data')}</h2>
+  <p id="backup-description">{t('将文章收藏、阅读进度和私人笔记下载为 JSON 文件，可以在另一个浏览器里恢复。', 'Download your bookmarks, progress and notes as a JSON file to restore them in another browser.')}</p>
 
   <div class="backup-actions">
-    <button type="button" class="backup-button backup-primary" data-backup-download>下载备份</button>
+    <button type="button" class="backup-button backup-primary" data-backup-download>{t('下载备份', 'Download backup')}</button>
     <label class="backup-button backup-picker">
-      <span>选择备份文件</span>
+      <span>{t('选择备份文件', 'Select backup file')}</span>
       <input type="file" class="sr-only" accept=".json,application/json" aria-describedby="backup-description" data-backup-file />
     </label>
   </div>
 
   <div class="backup-confirmation" data-backup-confirmation hidden>
     <p class="backup-summary" id="backup-summary" data-backup-summary></p>
-    <p id="backup-merge-description">收藏会合并去重，阅读进度保留读得较远的记录，笔记保留最近修改的版本。</p>
+    <p id="backup-merge-description">{t('收藏会合并去重，阅读进度保留读得较远的记录，笔记保留最近修改的版本。', 'Merging removes duplicate bookmarks, keeps the furthest reading position and uses the latest version of each note.')}</p>
     <div class="backup-actions">
-      <button type="button" class="backup-button backup-primary" aria-describedby="backup-summary backup-merge-description" data-backup-import>合并并恢复</button>
-      <button type="button" class="backup-button" data-backup-cancel>取消</button>
+      <button type="button" class="backup-button backup-primary" aria-describedby="backup-summary backup-merge-description" data-backup-import>{t('合并并恢复', 'Merge and restore')}</button>
+      <button type="button" class="backup-button" data-backup-cancel>{t('取消', 'Cancel')}</button>
     </div>
   </div>
 
@@ -23,6 +27,7 @@
 </section>
 
 <script>
+  import { translate } from '../utils/locale';
   import { bookmarksChanged } from '../utils/reading';
   import {
     backupFileLimit,
@@ -33,6 +38,7 @@
     restoreReadingBackup,
   } from '../utils/reading-backup';
 
+  const t = translate(document.documentElement.lang === 'en');
   const panel = document.querySelector<HTMLElement>('[data-reading-backup]');
   const download = panel?.querySelector<HTMLButtonElement>('[data-backup-download]');
   const fileInput = panel?.querySelector<HTMLInputElement>('[data-backup-file]');
@@ -43,12 +49,12 @@
   const feedback = panel?.querySelector<HTMLElement>('[data-backup-feedback]');
 
   const errors: Record<ReadingBackupError['code'], string> = {
-    'invalid-file': '无法读取这份备份。请选择从本站导出的 JSON 文件。',
-    'unsupported-version': '本站当前版本无法恢复这份备份文件。',
-    'local-data': '浏览器里的阅读数据格式异常，操作已停止。',
-    'storage': '浏览器存储不可用，操作未完成。',
-    'storage-full': '浏览器存储空间不足，恢复操作已撤回。',
-    'rollback': '恢复时浏览器存储发生错误，可能已保存部分数据。请重新打开「我的阅读」查看。',
+    'invalid-file': t('无法读取这份备份。请选择从本站导出的 JSON 文件。', 'Choose a JSON backup exported from this site.'),
+    'unsupported-version': t('本站当前版本无法恢复这份备份文件。', 'This version of the site cannot restore this backup.'),
+    'local-data': t('浏览器里的阅读数据格式异常，操作已停止。', 'Invalid reading data in this browser. Operation stopped.'),
+    'storage': t('浏览器存储不可用，操作未完成。', 'Browser storage unavailable. Operation incomplete.'),
+    'storage-full': t('浏览器存储空间不足，恢复操作已撤回。', 'Insufficient storage. Restore rolled back.'),
+    'rollback': t('恢复时浏览器存储发生错误，可能已保存部分数据。请重新打开「我的阅读」查看。', 'Storage error during restore. Some data may have been saved. Reopen Reading to check.'),
   };
 
   if (panel && download && fileInput && confirmation && summary && confirm && cancel && feedback) {
@@ -75,7 +81,7 @@
         const backup = createReadingBackup(window.localStorage);
         const blob = new Blob([JSON.stringify(backup, null, 2), '\n'], { type: 'application/json' });
         if (blob.size > backupFileLimit) {
-          report('备份超过 10 MB，无法生成可恢复的文件。', true);
+          report(t('备份超过 10 MB，无法生成可恢复的文件。', 'Backup exceeds the 10 MB restore limit.'), true);
           return;
         }
 
@@ -87,9 +93,9 @@
         link.click();
         link.remove();
         window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
-        report('已生成备份文件。');
+        report(t('已生成备份文件。', 'Backup created.'));
       } catch (cause) {
-        reportError(cause, '无法创建备份。请检查浏览器存储后重试。');
+        reportError(cause, t('无法创建备份。请检查浏览器存储后重试。', 'Could not create backup. Check browser storage and try again.'));
       }
     });
 
@@ -101,29 +107,29 @@
       fileInput.value = '';
       closeConfirmation();
       if (file.size > backupFileLimit) {
-        report('备份文件超过 10 MB。请选择更小的文件。', true);
+        report(t('备份文件超过 10 MB。请选择更小的文件。', 'Backup exceeds 10 MB. Choose a smaller file.'), true);
         return;
       }
 
-      report('正在读取备份文件。');
+      report(t('正在读取备份文件。', 'Reading backup…'));
       try {
         const backup = parseReadingBackup(await file.text());
         if (request !== fileRequest) return;
 
         pending = backup;
         const { bookmarks, progress, notes } = backup.data;
-        summary.textContent = `${file.name} · 文章收藏 ${new Set(bookmarks).size} 项 · 阅读进度 ${Object.keys(progress).length} 项 · 笔记 ${Object.keys(notes).length} 篇`;
+        summary.textContent = t(`${file.name} · 文章收藏 ${new Set(bookmarks).size} 项 · 阅读进度 ${Object.keys(progress).length} 项 · 笔记 ${Object.keys(notes).length} 篇`, `${file.name} · Bookmarks ${new Set(bookmarks).size} · Reading history ${Object.keys(progress).length} · Notes ${Object.keys(notes).length}`);
         confirmation.hidden = false;
-        report('备份已读取，可以确认恢复。');
+        report(t('备份已读取，可以确认恢复。', 'Backup ready. Confirm to restore.'));
         if (document.activeElement === fileInput) confirm.focus();
       } catch (cause) {
-        if (request === fileRequest) reportError(cause, '无法读取备份文件。请重新选择。');
+        if (request === fileRequest) reportError(cause, t('无法读取备份文件。请重新选择。', 'Could not read backup. Choose another file.'));
       }
     });
 
     cancel.addEventListener('click', () => {
       closeConfirmation();
-      report('已取消恢复。');
+      report(t('已取消恢复。', 'Restore canceled.'));
       fileInput.focus();
     });
 
@@ -135,10 +141,10 @@
         closeConfirmation();
         window.dispatchEvent(new Event(bookmarksChanged));
         window.dispatchEvent(new Event(readingDataChanged));
-        report(changed ? '阅读数据已合并并恢复。' : '此浏览器已保有这份备份里的阅读数据。');
+        report(changed ? t('阅读数据已合并并恢复。', 'Reading data merged and restored.') : t('此浏览器已保有这份备份里的阅读数据。', 'This browser already has the data in this backup.'));
         fileInput.focus();
       } catch (cause) {
-        reportError(cause, '无法恢复备份。请检查浏览器存储后重试。');
+        reportError(cause, t('无法恢复备份。请检查浏览器存储后重试。', 'Could not restore backup. Check browser storage and try again.'));
       }
     });
 

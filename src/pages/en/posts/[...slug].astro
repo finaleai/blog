@@ -1,0 +1,6 @@
+---
+import Page from '../../posts/[...slug].astro';
+import { postPaths } from '../../../utils/post-paths';
+export const getStaticPaths = () => postPaths(true);
+---
+<Page {...Astro.props} />

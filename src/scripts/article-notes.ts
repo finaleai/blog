@@ -1,7 +1,9 @@
+import { translate } from '../utils/locale';
 import { articleNoteLimit, articleNotesStorageKey, getArticleNotes, storeArticleNotes } from '../utils/article-notes';
+const t = translate(document.documentElement.lang === 'en');
 
 const saveDelay = 800;
-const storageError = '浏览器暂时无法保存。离开页面前请复制笔记。';
+const storageError = t('浏览器暂时无法保存。离开页面前请复制笔记。', 'Unable to save. Copy your notes before leaving this page.');
 
 function noteText(value?: string) {
   return value?.replace(/\r\n?/g, '\n') ?? '';
@@ -38,7 +40,7 @@ function initializeArticleNotes() {
     saveButton.disabled = visible;
     if (visible) {
       cancelPendingSave();
-      status.textContent = '已保存的笔记有更新。请选择要保留的版本。';
+      status.textContent = t('已保存的笔记有更新。请选择要保留的版本。', 'This note has changed. Choose which version to keep.');
     }
   };
 
@@ -56,7 +58,7 @@ function initializeArticleNotes() {
       return true;
     }
     if (!isDirty() || input.value === text) {
-      applyStored(text, text ? '已载入保存的笔记。' : '已同步笔记的清空。');
+      applyStored(text, text ? t('已载入保存的笔记。', 'Saved note loaded.') : t('已同步笔记的清空。', 'Note cleared in another tab.'));
       return true;
     }
     setConflict(true);
@@ -66,7 +68,7 @@ function initializeArticleNotes() {
   const save = (replace = false) => {
     cancelPendingSave();
     if (input.value.length > articleNoteLimit) {
-      status.textContent = `笔记最多可保存 ${articleNoteLimit} 个字符。`;
+      status.textContent = t(`笔记最多可保存 ${articleNoteLimit} 个字符。`, `Notes are limited to ${articleNoteLimit} characters.`);
       return;
     }
 
@@ -82,7 +84,7 @@ function initializeArticleNotes() {
         storeArticleNotes(notes);
       }
 
-      const message = draft ? '已保存到当前浏览器。' : currentText ? '已清空笔记。' : '';
+      const message = draft ? t('已保存到当前浏览器。', 'Saved in this browser.') : currentText ? t('已清空笔记。', 'Note cleared.') : '';
       applyStored(draft, message);
     } catch {
       status.textContent = storageError;
@@ -93,10 +95,10 @@ function initializeArticleNotes() {
     cancelPendingSave();
     if (composing || !conflictActions.hidden) return;
     if (!isDirty()) {
-      if (status.textContent === '等待自动保存…') status.textContent = savedText ? '已保存到当前浏览器。' : '';
+      if (status.textContent === t('等待自动保存…', 'Waiting to save…')) status.textContent = savedText ? t('已保存到当前浏览器。', 'Saved in this browser.') : '';
       return;
     }
-    status.textContent = '等待自动保存…';
+    status.textContent = t('等待自动保存…', 'Waiting to save…');
     timer = window.setTimeout(() => save(), saveDelay);
   };
 
@@ -111,7 +113,7 @@ function initializeArticleNotes() {
 
   try {
     const text = noteText(getArticleNotes().get(postId)?.text);
-    applyStored(text, text ? '已保存到当前浏览器。' : '');
+    applyStored(text, text ? t('已保存到当前浏览器。', 'Saved in this browser.') : '');
   } catch {
     updateCount();
     status.textContent = storageError;
@@ -143,7 +145,7 @@ function initializeArticleNotes() {
   loadButton.addEventListener('click', () => {
     try {
       const text = noteText(getArticleNotes().get(postId)?.text);
-      applyStored(text, '已载入保存的版本。');
+      applyStored(text, t('已载入保存的版本。', 'Saved version loaded.'));
       input.focus();
     } catch {
       status.textContent = storageError;

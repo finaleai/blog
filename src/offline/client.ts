@@ -1,4 +1,6 @@
+import { translate } from '../utils/locale';
 import { sitePath } from '../utils/site-path';
+const t = translate(document.documentElement.lang === 'en');
 export interface OfflineArticle {
   path: string;
   title: string;
@@ -26,7 +28,7 @@ function vendorSupport() {
 }
 
 function register() {
-  if (!vendorSupport()) throw new Error('当前浏览器或预览地址不支持离线阅读。请使用本机预览地址。');
+  if (!vendorSupport()) throw new Error(t('当前浏览器或预览地址不支持离线阅读。请使用本机预览地址。', 'Offline reading is unavailable in this browser or at this address.'));
   registration ??= navigator.serviceWorker.register(sitePath('/offline-sw.js'), { updateViaCache: 'none' }).catch((error) => {
     registration = undefined;
     throw error;
@@ -44,8 +46,8 @@ function withTimeout<T>(operation: Promise<T>, milliseconds: number, message: st
 async function getWorker() {
   const registered = await register();
   if (registered.active?.state === 'activated') return registered.active;
-  const ready = await withTimeout(navigator.serviceWorker.ready, 8_000, '离线功能未能启动，请刷新后重试。');
-  if (!ready.active) throw new Error('离线功能暂时不可用，请刷新后重试。');
+  const ready = await withTimeout(navigator.serviceWorker.ready, 8_000, t('离线功能未能启动，请刷新后重试。', 'Could not start offline reading. Refresh and retry.'));
+  if (!ready.active) throw new Error(t('离线功能暂时不可用，请刷新后重试。', 'Offline reading is unavailable. Refresh and try again.'));
   return ready.active;
 }
 
@@ -85,10 +87,10 @@ export async function offlineRequest(command: OfflineCommand) {
     return await withTimeout(new Promise<OfflineState>((resolve, reject) => {
       channel.port1.onmessage = ({ data }) => {
         if (data?.ok) resolve({ articles: data.articles, capacity: data.capacity });
-        else reject(new Error(data?.message ?? '离线操作失败，请重试。'));
+        else reject(new Error(data?.message ?? t('离线操作失败，请重试。', 'Offline operation failed. Try again.')));
       };
       worker.postMessage(command, [channel.port2]);
-    }), 25_000, '等待离线操作超时，请重试。');
+    }), 25_000, t('等待离线操作超时，请重试。', 'Offline operation timed out. Try again.'));
   } finally {
     channel.port1.close();
   }
@@ -110,7 +112,7 @@ export async function saveOfflineArticle(path: string, title: string) {
     }
     html = await response.text();
   } catch {
-    throw new Error('无法下载这篇文章，请刷新后重试。');
+    throw new Error(t('无法下载这篇文章，请刷新后重试。', 'Could not download this article. Refresh and retry.'));
   } finally {
     window.clearTimeout(timer);
   }
@@ -118,7 +120,7 @@ export async function saveOfflineArticle(path: string, title: string) {
   // The detached template parses media attributes without loading resources.
   const template = document.createElement('template');
   template.innerHTML = html;
-  if (!template.content.querySelector('article[data-article-id]')) throw new Error('无法识别这篇文章，请刷新后重试。');
+  if (!template.content.querySelector('article[data-article-id]')) throw new Error(t('无法识别这篇文章，请刷新后重试。', 'Could not identify this article. Refresh and retry.'));
 
   const assetPaths = new Set<string>();
   const selectors = [

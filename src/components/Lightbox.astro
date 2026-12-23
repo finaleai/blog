@@ -1,10 +1,14 @@
-<dialog class="lightbox" id="image-lightbox" aria-label="查看大图">
-  <button type="button" class="lb-close" id="lb-close" aria-label="关闭大图" autofocus>
+---
+import { locale } from '../utils/locale';
+const { t } = locale(Astro.url.pathname);
+---
+<dialog class="lightbox" id="image-lightbox" aria-label={t('查看大图', 'Enlarge image')}>
+  <button type="button" class="lb-close" id="lb-close" aria-label={t('关闭大图', 'Close image')} autofocus>
     <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
       <path d="m6 6 12 12M18 6 6 18" />
     </svg>
   </button>
-  <button type="button" class="lb-nav lb-prev" id="lb-prev" aria-label="上一张">‹</button>
+  <button type="button" class="lb-nav lb-prev" id="lb-prev" aria-label={t('上一张', 'Previous image')}>‹</button>
   <figure class="lb-figure">
     <img id="lb-img" alt="" />
     <figcaption class="lb-caption" aria-live="polite">
@@ -12,10 +16,12 @@
       <span class="lb-counter" id="lb-counter" hidden></span>
     </figcaption>
   </figure>
-  <button type="button" class="lb-nav lb-next" id="lb-next" aria-label="下一张">›</button>
+  <button type="button" class="lb-nav lb-next" id="lb-next" aria-label={t('下一张', 'Next image')}>›</button>
 </dialog>
 
 <script>
+  import { translate } from '../utils/locale';
+  const t = translate(document.documentElement.lang === 'en');
   const box = document.querySelector<HTMLDialogElement>('#image-lightbox');
   const image = document.querySelector<HTMLImageElement>('#lb-img');
   const caption = document.getElementById('lb-alt');
@@ -55,7 +61,7 @@
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'lightbox-trigger';
-      button.setAttribute('aria-label', thumbnail.alt ? `查看大图：${thumbnail.alt}` : '查看大图');
+      button.setAttribute('aria-label', thumbnail.alt ? t(`查看大图：${thumbnail.alt}`, `Enlarge ${thumbnail.alt}`) : t('查看大图', 'Enlarge image'));
       button.setAttribute('aria-haspopup', 'dialog');
       thumbnail.before(button);
       button.append(thumbnail);
@@ -73,7 +79,7 @@
     }
 
     image.addEventListener('error', () => {
-      caption.textContent = image.alt ? `无法加载图片 · ${image.alt}` : '无法加载图片';
+      caption.textContent = image.alt ? t(`无法加载图片 · ${image.alt}`, `Image unavailable · ${image.alt}`) : t('无法加载图片', 'Could not load image');
     });
     closeButton.addEventListener('click', () => box.close());
     previous.addEventListener('click', () => step(-1));

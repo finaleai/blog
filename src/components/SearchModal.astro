@@ -1,16 +1,18 @@
 ---
+import { locale } from '../utils/locale';
 import type { SearchType } from '../utils/site-search';
+const { t } = locale(Astro.url.pathname);
 
 const scopes: { value: SearchType | ''; label: string }[] = [
-  { value: '', label: '全部' },
-  { value: 'notes', label: '笔记' },
-  { value: 'blog', label: '博客' },
-  { value: 'project', label: '项目' },
+  { value: '', label: t('全部', 'All') },
+  { value: 'notes', label: t('笔记', 'Notes') },
+  { value: 'blog', label: t('博客', 'Blog') },
+  { value: 'project', label: t('项目', 'Projects') },
 ];
 ---
 
 <dialog class="search-dialog journal-card" id="search-modal" aria-labelledby="search-heading">
-  <h2 class="sr-only" id="search-heading">站内搜索</h2>
+  <h2 class="sr-only" id="search-heading">{t('站内搜索', 'Search this site')}</h2>
   <div class="search-panel">
     <div class="search-input-wrap">
       <svg class="search-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -21,22 +23,22 @@ const scopes: { value: SearchType | ''; label: string }[] = [
         type="search"
         id="search-input"
         class="search-input"
-        aria-label="搜索关键词"
+        aria-label={t('搜索关键词', 'Search terms')}
         aria-controls="search-results"
-        placeholder="搜索笔记、博客和项目"
+        placeholder={t('搜索笔记、博客和项目', 'Search notes, posts and projects')}
         autocomplete="off"
         enterkeyhint="search"
         maxlength="160"
         autofocus
       />
-      <button type="button" class="search-close" id="close-search-btn" aria-label="关闭搜索">
+      <button type="button" class="search-close" id="close-search-btn" aria-label={t('关闭搜索', 'Close search')}>
         <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
           <path d="m6 6 12 12M18 6 6 18" />
         </svg>
       </button>
     </div>
 
-    <div class="search-scopes" role="group" aria-label="搜索范围">
+    <div class="search-scopes" role="group" aria-label={t('搜索范围', 'Search in')}>
       {scopes.map(({ value, label }) => (
         <button type="button" class="tag-pill" data-search-scope={value} aria-pressed={value === ''}>{label}</button>
       ))}
@@ -44,23 +46,25 @@ const scopes: { value: SearchType | ''; label: string }[] = [
 
     <div class="search-body" id="search-body">
       <p class="search-status" id="search-status" role="status"></p>
-      <ul class="search-results" id="search-results" aria-label="搜索结果"></ul>
-      <button class="search-more" type="button" id="search-more" hidden>显示更多</button>
-      <button class="search-more" type="button" id="search-retry" hidden>重新加载</button>
+      <ul class="search-results" id="search-results" aria-label={t('搜索结果', 'Search results')}></ul>
+      <button class="search-more" type="button" id="search-more" hidden>{t('显示更多', 'Show more')}</button>
+      <button class="search-more" type="button" id="search-retry" hidden>{t('重新加载', 'Retry')}</button>
     </div>
 
     <div class="search-footer">
-      <span><kbd>↑</kbd> <kbd>↓</kbd> 选择</span>
-      <span><kbd>Enter</kbd> 打开</span>
-      <span><kbd>Esc</kbd> 关闭</span>
+      <span><kbd>↑</kbd> <kbd>↓</kbd> {t('选择', 'Select')}</span>
+      <span><kbd>Enter</kbd> {t('打开', 'Open')}</span>
+      <span><kbd>Esc</kbd> {t('关闭', 'Close')}</span>
     </div>
   </div>
 </dialog>
 
 <script>
+  import { translate } from '../utils/locale';
   import { sitePath } from '../utils/site-path';
   import { findSearchEntries, getSearchSnippet, getSearchTerms, normalizeForDisplay, normalizeSearchText, prepareSearchEntries } from '../utils/site-search';
   import type { SearchEntry, SearchType } from '../utils/site-search';
+  const t = translate(document.documentElement.lang === 'en');
 
   const modal = document.querySelector<HTMLDialogElement>('#search-modal');
   const input = document.querySelector<HTMLInputElement>('#search-input');
@@ -104,7 +108,7 @@ const scopes: { value: SearchType | ''; label: string }[] = [
       top.className = 'search-result-top';
       const badge = document.createElement('span');
       badge.className = 'search-result-badge';
-      badge.textContent = entry.type === 'project' ? entry.category : (entry.type === 'notes' ? '笔记' : '博客') + ' / ' + entry.category;
+      badge.textContent = entry.type === 'project' ? entry.category : (entry.type === 'notes' ? t('笔记', 'Notes') : t('博客', 'Blog')) + ' / ' + entry.category;
       const title = document.createElement('span');
       title.className = 'search-result-title';
       highlight(title, entry.title, terms);
@@ -134,7 +138,7 @@ const scopes: { value: SearchType | ''; label: string }[] = [
       retry.hidden = !loadFailed;
 
       if (!index) {
-        status.textContent = loadFailed ? '搜索索引加载失败，请重试。' : '正在加载搜索索引…';
+        status.textContent = loadFailed ? t('搜索索引加载失败，请重试。', 'Could not load the search index. Please try again.') : t('正在加载搜索索引…', 'Loading search index…');
         results.replaceChildren();
         more.hidden = true;
         return;
@@ -145,13 +149,13 @@ const scopes: { value: SearchType | ''; label: string }[] = [
       more.hidden = matches.length <= limit;
 
       if (terms.length) {
-        status.textContent = matches.length ? '找到 ' + matches.length + ' 条结果' : '没有找到匹配内容。换个关键词或搜索范围试试。';
+        status.textContent = matches.length ? t('找到 ' + matches.length + ' 条结果', matches.length + (matches.length === 1 ? ' result' : ' results')) : t('没有找到匹配内容。换个关键词或搜索范围试试。', 'No matches. Try another term or category.');
       } else if (input.value.trim()) {
-        status.textContent = '请输入文字或数字进行搜索。';
+        status.textContent = t('请输入文字或数字进行搜索。', 'Enter letters or numbers to search.');
         results.replaceChildren();
         more.hidden = true;
       } else {
-        status.textContent = matches.length ? '最近更新' : '这个栏目暂时没有内容。';
+        status.textContent = matches.length ? t('最近更新', 'Recently updated') : t('这个栏目暂时没有内容。', 'Nothing here yet.');
       }
     }
 
@@ -162,7 +166,7 @@ const scopes: { value: SearchType | ''; label: string }[] = [
       render();
 
       try {
-        const response = await fetch(sitePath('/search-index.json'));
+        const response = await fetch(sitePath(t('/search-index.json', '/en/search-index.json')));
         if (!response.ok) throw new Error('Search index is unavailable');
         index = prepareSearchEntries(await response.json());
       } catch {

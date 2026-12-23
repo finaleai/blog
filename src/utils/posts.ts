@@ -1,13 +1,22 @@
 import { getCollection, type CollectionEntry } from 'astro:content';
 
-export type PostEntry = CollectionEntry<'posts'>;
+export type PostEntry = CollectionEntry<'posts'> | CollectionEntry<'english'>;
 
 /**
  * 获取所有已发布的文章，置顶优先，其次按发布时间倒序
  */
-export async function getPublishedPosts(): Promise<PostEntry[]> {
+export async function getPublishedPosts(en = false): Promise<PostEntry[]> {
   const allPosts = await getCollection('posts', ({ data }) => !data.draft);
-  return allPosts.sort((a, b) => {
+  if (en) {
+    const originals = new Set(allPosts.map(post => post.id));
+    const translations = await getCollection('english', ({ id, data }) => originals.has(id) && !data.draft);
+    return sortPosts(translations);
+  }
+  return sortPosts(allPosts);
+}
+
+function sortPosts(posts: PostEntry[]) {
+  return posts.sort((a, b) => {
     if (a.data.pinned !== b.data.pinned) {
       return a.data.pinned ? -1 : 1;
     }

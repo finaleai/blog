@@ -1,33 +1,36 @@
 ---
-import { sitePath } from '../utils/site-path';
+import { locale } from '../utils/locale';
 import { getPublishedPosts } from '../utils/posts';
+const { t, en, page } = locale(Astro.url.pathname);
 
-const posts = await getPublishedPosts();
+const posts = await getPublishedPosts(en);
 const production = import.meta.env.PROD;
 ---
 
 <section class="offline-panel journal-card" aria-labelledby="offline-heading" data-offline-panel={production ? 'enabled' : 'development'}>
   <div class="offline-heading">
-    <h2 id="offline-heading">离线阅读</h2>
-    <button type="button" class="offline-button" data-offline-install hidden>安装应用</button>
+    <h2 id="offline-heading">{t('离线阅读', 'Offline reading')}</h2>
+    <button type="button" class="offline-button" data-offline-install hidden>{t('安装应用', 'Install app')}</button>
   </div>
-  <p class="offline-status" role="status" data-offline-status>{production ? '正在检查离线功能…' : '离线保存可在本地构建预览中使用。'}</p>
+  <p class="offline-status" role="status" data-offline-status>{production ? t('正在检查离线功能…', 'Checking offline support…') : t('离线保存可在本地构建预览中使用。', 'Offline saving is available in the production preview.')}</p>
   <form class="offline-form" data-offline-form hidden>
     <label class="offline-field">
-      <span>选择要保存的文章</span>
+      <span>{t('选择要保存的文章', 'Choose an article to save')}</span>
       <select name="article" required>
-        <option value="">请选择</option>
-        {posts.map((post) => <option value={sitePath('/posts/' + post.id)}>{post.data.title}</option>)}
+        <option value="">{t('请选择', 'Select…')}</option>
+        {posts.map((post) => <option value={page('/posts/' + post.id)}>{post.data.title}</option>)}
       </select>
     </label>
-    <button type="submit" class="offline-button offline-primary">保存离线版本</button>
+    <button type="submit" class="offline-button offline-primary">{t('保存离线版本', 'Save offline')}</button>
   </form>
-  <ul class="offline-list" aria-label="已离线保存的文章" data-offline-list hidden></ul>
+  <ul class="offline-list" aria-label={t('已离线保存的文章', 'Saved for offline reading')} data-offline-list hidden></ul>
 </section>
 
 <script>
+  import { translate } from '../utils/locale';
   import { canInstallApp, installApp, installPromptChanged, offlineRequest, saveOfflineArticle } from '../offline/client';
   import type { OfflineArticle } from '../offline/client';
+  const t = translate(document.documentElement.lang === 'en');
 
   const panel = document.querySelector<HTMLElement>('[data-offline-panel="enabled"]');
   const status = panel?.querySelector<HTMLElement>('[data-offline-status]');
@@ -72,13 +75,13 @@ const production = import.meta.env.PROD;
       const remove = document.createElement('button');
       remove.type = 'button';
       remove.className = 'offline-button';
-      remove.textContent = '删除';
-      remove.setAttribute('aria-label', '删除「' + article.title + '」的离线版本');
+      remove.textContent = t('删除', 'Delete');
+      remove.setAttribute('aria-label', t('删除「' + article.title + '」的离线版本', 'Delete offline copy of ' + article.title));
       remove.addEventListener('click', () => {
         void performChange(
           () => offlineRequest({ type: 'offline-remove', path: article.path }),
-          '正在删除…',
-          '已删除离线版本。',
+          t('正在删除…', 'Deleting…'),
+          t('已删除离线版本。', 'Offline copy deleted.'),
         ).then(() => {
           if (!row.isConnected) (list.querySelector('a') ?? select).focus({ preventScroll: true });
         });
@@ -90,7 +93,7 @@ const production = import.meta.env.PROD;
     const render = ({ articles, capacity }: Awaited<ReturnType<typeof offlineRequest>>) => {
       list.replaceChildren(...articles.map(makeEntry));
       list.hidden = articles.length === 0;
-      summary = articles.length ? '已离线保存 ' + articles.length + ' / ' + capacity + ' 篇文章。' : '这里还没有离线文章。';
+      summary = articles.length ? t('已离线保存 ' + articles.length + ' / ' + capacity + ' 篇文章。', articles.length + ' / ' + capacity + ' articles saved offline.') : t('这里还没有离线文章。', 'No offline articles yet.');
       const saved = new Set(articles.map((article) => article.path));
       for (const option of select.options) {
         option.dataset.saved = String(saved.has(option.value.replace(/\/$/, '')));
@@ -100,11 +103,11 @@ const production = import.meta.env.PROD;
     };
 
     const updateSaveLabel = () => {
-      submit.textContent = select.selectedOptions[0]?.dataset.saved === 'true' ? '更新离线版本' : '保存离线版本';
+      submit.textContent = select.selectedOptions[0]?.dataset.saved === 'true' ? t('更新离线版本', 'Update offline copy') : t('保存离线版本', 'Save offline');
     };
 
     const reportError = (error: unknown) => {
-      status.textContent = error instanceof Error ? error.message : '离线功能暂时不可用，请刷新后重试。';
+      status.textContent = error instanceof Error ? error.message : t('离线功能暂时不可用，请刷新后重试。', 'Offline reading is unavailable. Refresh and try again.');
     };
 
     async function refresh() {
@@ -143,8 +146,8 @@ const production = import.meta.env.PROD;
       if (!post?.value) return;
       void performChange(
         () => saveOfflineArticle(post.value, post.textContent ?? post.value),
-        '正在保存文章和本地配图…',
-        '已保存离线版本。',
+        t('正在保存文章和本地配图…', 'Saving article and images…'),
+        t('已保存离线版本。', 'Saved for offline reading.'),
       );
     });
     select.addEventListener('change', updateSaveLabel);
@@ -153,7 +156,7 @@ const production = import.meta.env.PROD;
     window.addEventListener(installPromptChanged, updateInstall);
     install.addEventListener('click', () => {
       void installApp().then((accepted) => {
-        if (accepted) status.textContent = '应用已添加。';
+        if (accepted) status.textContent = t('应用已添加。', 'App installed.');
       }, reportError);
     });
     updateInstall();

@@ -1,15 +1,17 @@
 ---
+import { locale } from '../utils/locale';
 import { sitePath } from '../utils/site-path';
 import { SITE_CONFIG } from '../site.config';
+const { t, page } = locale(Astro.url.pathname);
 const { author } = SITE_CONFIG;
 ---
 <footer class="site-footer">
   <div class="container-wide">
-    <a class="credit" href={sitePath('/')}>
+    <a class="credit" href={page('/')}>
       <img src={sitePath('/favicon.svg')} width="31" height="31" alt="" />
       {author.name}
     </a>
-    <nav aria-label="页脚导航">
+    <nav aria-label={t('页脚导航', 'Footer navigation')}>
       <a href={author.github}>GitHub</a>
       <span>qq:{author.qq}</span>
     </nav>

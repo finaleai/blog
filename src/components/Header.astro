@@ -1,59 +1,78 @@
 ---
-import { localPath, sitePath } from '../utils/site-path';
+import { locale } from '../utils/locale';
+import { sitePath } from '../utils/site-path';
 import { SITE_CONFIG } from '../site.config';
-interface Props { section?: 'notes' | 'blog' }
-const current = Astro.props.section === 'notes' ? '/kb' : Astro.props.section === 'blog' ? '/archive' : localPath(Astro.url.pathname).replace(/\/$/, '') || '/';
-const links = SITE_CONFIG.nav.map(({ href, label }) => ({
-  href: sitePath(href), label, active: current === (href.replace(/\/$/, '') || '/'),
+interface Props { section?: 'notes' | 'blog'; paired: boolean }
+const { en, route, page, title, t } = locale(Astro.url.pathname);
+const otherPage = Astro.props.paired ? route : '/';
+const current = Astro.props.section === 'notes' ? '/kb' : Astro.props.section === 'blog' ? '/archive' : route.replace(/\/$/, '') || '/';
+const links = SITE_CONFIG.nav.map(({ href, label, english }) => ({
+  href: page(href), label: t(label, english), active: current === (href.replace(/\/$/, '') || '/'),
 }));
 ---
 <header class="site-header">
   <div class="header-inner">
-    <a class="brand" href={sitePath('/')} aria-label={SITE_CONFIG.title + '首页'}>
+    <a class="brand" href={page('/')} aria-label={title + t('首页', ' home')}>
       <img src={sitePath('/favicon.svg')} alt="" width="43" height="43" />
       {SITE_CONFIG.brand}
     </a>
-    <nav class="site-nav" aria-label="主导航">
+    <nav class="site-nav" aria-label={t('主导航', 'Main navigation')}>
       {links.map(({href, label, active}) => (
         <a href={href} aria-current={active ? 'page' : undefined}>{label}</a>
       ))}
     </nav>
     <div class="header-actions">
-      <button type="button" id="open-search-btn" aria-label="搜索全站内容" aria-haspopup="dialog" aria-controls="search-modal" title="搜索 (Ctrl / ⌘ + K)">
+      <a id="language-switch" href={sitePath(en ? otherPage : '/en' + otherPage)}
+        lang={en ? 'zh-CN' : 'en'} hreflang={en ? 'zh-CN' : 'en'}
+        aria-label={t('切换到英文版', 'Switch to Chinese')}>{en ? '中文' : 'EN'}</a>
+      <button type="button" id="open-search-btn" aria-label={t('搜索全站内容', 'Search site')} aria-haspopup="dialog" aria-controls="search-modal" title={t('搜索 (Ctrl / ⌘ + K)', 'Search (Ctrl / ⌘ + K)')}>
         <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round">
           <circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/>
         </svg>
       </button>
-      <a class="reading" href={sitePath('/reading')} aria-label="我的阅读" aria-current={current === '/reading' ? 'page' : undefined} title="我的阅读">
+      <a class="reading" href={page('/reading')} aria-label={t('我的阅读', 'Reading')} aria-current={current === '/reading' ? 'page' : undefined} title={t('我的阅读', 'Reading')}>
         <svg width="21" height="21" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round">
           <path d="M5 5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16l-7-4.7L5 21Z"/>
         </svg>
-        <span>我的阅读</span>
+        <span>{t('我的阅读', 'Reading')}</span>
       </a>
-      <button type="button" id="mobile-menu-btn" aria-expanded="false" aria-controls="mobile-nav" aria-label="展开导航菜单" hidden>
+      <button type="button" id="mobile-menu-btn" aria-expanded="false" aria-controls="mobile-nav" aria-label={t('展开导航菜单', 'Open menu')} hidden>
         <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
           <path d="M3 6h18M3 12h18M3 18h18"/>
         </svg>
       </button>
     </div>
   </div>
-  <nav class="mobile-nav" id="mobile-nav" aria-label="移动端导航">
+  <nav class="mobile-nav" id="mobile-nav" aria-label={t('移动端导航', 'Mobile navigation')}>
     {links.map(({href, label, active}) => (
       <a href={href} aria-current={active ? 'page' : undefined}>{label}</a>
     ))}
-    <a href={sitePath('/reading')}>我的阅读</a>
+    <a href={page('/reading')}>{t('我的阅读', 'Reading')}</a>
   </nav>
 </header>
 
 <script is:inline>
   (() => {
     const header = document.querySelector('.site-header');
+    const language = document.getElementById('language-switch');
+    language.addEventListener('click', () => {
+      if (document.body.classList.contains('is-article')) {
+        const active = document.querySelector('.toc-link[aria-current="location"]');
+        const target = document.querySelector('#article-prose :target');
+        const nearAnchor = target && Math.abs(target.getBoundingClientRect().top - header.offsetHeight) < 120;
+        const linked = nearAnchor && [...document.querySelectorAll('.toc-link')].find(link => link.hash === location.hash);
+        language.hash = (linked || active)?.dataset.alternate || '';
+      } else if (location.hash && document.getElementById(location.hash.slice(1))) {
+        language.hash = location.hash;
+      }
+    });
     const toggle = document.getElementById('mobile-menu-btn');
     const nav = document.getElementById('mobile-nav');
     function setOpen(open) {
       nav.hidden = !open;
       toggle.setAttribute('aria-expanded', String(open));
-      toggle.setAttribute('aria-label', open ? '收起导航菜单' : '展开导航菜单');
+      const english = document.documentElement.lang === 'en';
+      toggle.setAttribute('aria-label', english ? (open ? 'Close menu' : 'Open menu') : (open ? '收起导航菜单' : '展开导航菜单'));
       header.classList.toggle('expanded', open);
     }
     setOpen(false);
@@ -118,10 +137,20 @@ const links = SITE_CONFIG.nav.map(({ href, label }) => ({
   .header-actions { justify-self: end; gap: 10px; }
   .header-actions > * { color: inherit; min-height: 42px; justify-content: center; }
   .header-actions button { width: 42px; padding: 0; border: none; background: transparent; }
+  #language-switch { min-width: 40px; font-size: .9rem; font-weight: 650; white-space: nowrap; }
   .reading { gap: 8px; font-size: .94rem; font-weight: 500; }
   .reading::before { content: ''; height: 18px; margin-right: 13px; border-left: 1px solid #284f7d50; }
   a:hover, .header-actions > *:hover { color: var(--accent); }
   #mobile-menu-btn, .mobile-nav { display: none; }
+  @media (max-width: 1040px) {
+    .reading span, .reading::before { display: none; }
+    .reading { width: 42px; }
+  }
+  @media (max-width: 360px) {
+    .header-inner { gap: 2px; }
+    .header-actions > * { max-width: 37px; }
+    .brand img { max-width: 28px; }
+  }
   @media (max-width: 900px) {
     .header-inner { display: flex; justify-content: space-between; width: 92%; }
     .brand { font-size: 1.55rem; gap: 5px; }

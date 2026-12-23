@@ -1,4 +1,6 @@
+import { translate } from '../utils/locale';
 import { getReadingProgress, saveReadingProgress, type ReadingProgress } from '../utils/reading';
+const t = translate(document.documentElement.lang === 'en');
 
 type TextSize = 'default' | 'large' | 'extra-large';
 
@@ -145,7 +147,7 @@ function initializeReader() {
   });
 
   if (saved && saved.percent < 100 && resumeButton) {
-    resumeButton.textContent = `继续阅读 · ${Math.min(99, Math.ceil(saved.percent))}%`;
+    resumeButton.textContent = t(`继续阅读 · ${Math.min(99, Math.ceil(saved.percent))}%`, `Continue reading · ${Math.min(99, Math.ceil(saved.percent))}%`);
     resumeButton.hidden = false;
     resumeButton.addEventListener('click', () => restorePosition(saved));
   }

@@ -1,4 +1,6 @@
 ---
+import { locale } from '../utils/locale';
+const { t } = locale(Astro.url.pathname);
 interface Props {
   href: string;
   label: string;
@@ -12,20 +14,22 @@ const { href, label, variant = 'text' } = Astro.props;
   <button
     type="button"
     class:list={['permalink-action', { 'permalink-toolbar': variant === 'toolbar' }]}
-    aria-label={`复制「${label}」的链接`}
+    aria-label={t(`复制「${label}」的链接`, `Copy link to ${label}`)}
     hidden
-  >复制链接</button>
+  >{t('复制链接', 'Copy link')}</button>
   <span class="sr-only" role="status" data-copy-status></span>
-  <dialog class="permalink-dialog" aria-label="复制链接">
-    <p>复制下面的链接即可分享这条记录。</p>
-    <input aria-label="记录链接" type="text" readonly />
+  <dialog class="permalink-dialog" aria-label={t('复制链接', 'Copy link')}>
+    <p>{t('复制下面的链接即可分享这条记录。', 'Copy this link to share the article.')}</p>
+    <input aria-label={t('记录链接', 'Article link')} type="text" readonly />
     <form method="dialog">
-      <button class="permalink-action" type="submit">关闭</button>
+      <button class="permalink-action" type="submit">{t('关闭', 'Close')}</button>
     </form>
   </dialog>
 </permalink-button>
 
 <script>
+  import { translate } from '../utils/locale';
+  const t = translate(document.documentElement.lang === 'en');
   class PermalinkButton extends HTMLElement {
     private bound = false;
 
@@ -45,11 +49,11 @@ const { href, label, variant = 'text' } = Astro.props;
         const url = new URL(href, window.location.href).href;
         try {
           await navigator.clipboard.writeText(url);
-          copy.textContent = '已复制';
-          status.textContent = '链接已复制';
+          copy.textContent = t('已复制', 'Copied');
+          status.textContent = t('链接已复制', 'Link copied');
           window.clearTimeout(feedbackTimer);
           feedbackTimer = window.setTimeout(() => {
-            copy.textContent = '复制链接';
+            copy.textContent = t('复制链接', 'Copy link');
             status.textContent = '';
           }, 2500);
         } catch {

@@ -112,7 +112,7 @@ function articlePath(value) {
   if (typeof value !== 'string' || !value) return null;
   try {
     const url = new URL(value, self.location.origin);
-    if (url.origin !== self.location.origin || !/^\/posts\/[^/]+(?:\/[^/]+)*\/?$/.test(localPath(url))) return null;
+    if (url.origin !== self.location.origin || !/^\/(?:en\/)?posts\/[^/]+(?:\/[^/]+)*\/?$/.test(localPath(url))) return null;
     return url.pathname.replace(/\/$/, '');
   } catch {
     return null;

@@ -1,5 +1,7 @@
 ---
+import { locale } from '../utils/locale';
 import { articleNoteLimit } from '../utils/article-notes';
+const { t } = locale(Astro.url.pathname);
 
 interface Props {
   postId: string;
@@ -8,32 +10,32 @@ interface Props {
 const { postId } = Astro.props;
 ---
 
-<section id="article-notes" class="article-notes" aria-label="阅读笔记" tabindex="-1" data-article-notes={postId}>
+<section id="article-notes" class="article-notes" aria-label={t('阅读笔记', 'Reading notes')} tabindex="-1" data-article-notes={postId}>
   <details>
-    <summary>阅读笔记</summary>
+    <summary>{t('阅读笔记', 'Reading notes')}</summary>
     <form hidden>
-      <label for="article-note-text" class="sr-only">这篇文章的笔记</label>
-      <p class="notes-description" id="article-note-help">笔记只保存在当前浏览器，输入后会自动保存。</p>
+      <label for="article-note-text" class="sr-only">{t('这篇文章的笔记', 'Notes on this article')}</label>
+      <p class="notes-description" id="article-note-help">{t('笔记只保存在当前浏览器，输入后会自动保存。', 'Your notes are automatically saved in this browser only.')}</p>
       <textarea
         id="article-note-text"
         aria-describedby="article-note-help"
         maxlength={articleNoteLimit}
         rows="5"
-        placeholder="记下感想，或把喜欢的句子留在这里。"
+        placeholder={t('记下感想，或把喜欢的句子留在这里。', 'Write down a thought or save a favorite line.')}
       ></textarea>
 
       <div class="notes-meta">
-        <button class="notes-button" type="submit">保存笔记</button>
+        <button class="notes-button" type="submit">{t('保存笔记', 'Save note')}</button>
         <p class="notes-status" role="status" data-notes-status></p>
         <span class="notes-count" data-notes-count></span>
       </div>
 
-      <div class="notes-conflict" role="group" aria-label="选择笔记版本" data-notes-conflict hidden>
-        <button class="notes-button" type="button" data-notes-load>载入已保存版本</button>
-        <button class="notes-button" type="button" data-notes-replace>保存当前草稿</button>
+      <div class="notes-conflict" role="group" aria-label={t('选择笔记版本', 'Choose a version')} data-notes-conflict hidden>
+        <button class="notes-button" type="button" data-notes-load>{t('载入已保存版本', 'Load saved version')}</button>
+        <button class="notes-button" type="button" data-notes-replace>{t('保存当前草稿', 'Save this draft')}</button>
       </div>
     </form>
-    <noscript><p class="notes-description notes-noscript">启用 JavaScript 后可以在浏览器里保存笔记。</p></noscript>
+    <noscript><p class="notes-description notes-noscript">{t('启用 JavaScript 后可以在浏览器里保存笔记。', 'Enable JavaScript to save notes in your browser.')}</p></noscript>
   </details>
 </section>
 

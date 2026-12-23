@@ -1,27 +1,30 @@
 ---
-import { sitePath } from '../utils/site-path';
+import { locale } from '../utils/locale';
 import type { PostEntry } from '../utils/posts';
+const { t, page } = locale(Astro.url.pathname);
 
 interface Props { posts: PostEntry[] }
 const { posts } = Astro.props;
 ---
 
-<aside class="continue-card journal-card" aria-label="继续阅读" data-continue-reading hidden>
+<aside class="continue-card journal-card" aria-label={t('继续阅读', 'Continue reading')} data-continue-reading hidden>
   <div class="continue-info">
-    <span class="continue-label">继续阅读</span>
+    <span class="continue-label">{t('继续阅读', 'Continue reading')}</span>
     <a data-resume-link></a>
   </div>
   <div class="continue-progress">
-    <progress max="100" value="0" aria-label="已读进度"></progress>
+    <progress max="100" value="0" aria-label={t('已读进度', 'Reading progress')}></progress>
     <span data-resume-label></span>
   </div>
   {posts.map((post) => (
-    <template data-resume-id={post.id} data-resume-title={post.data.title} data-resume-url={sitePath(`/posts/${post.id}?resume=1`)}></template>
+    <template data-resume-id={post.id} data-resume-title={post.data.title} data-resume-url={page(`/posts/${post.id}?resume=1`)}></template>
   ))}
 </aside>
 
 <script>
+  import { translate } from '../utils/locale';
   import { getReadingProgress } from '../utils/reading';
+  const t = translate(document.documentElement.lang === 'en');
 
   const card = document.querySelector<HTMLElement>('[data-continue-reading]');
   if (card) {
@@ -42,7 +45,7 @@ const { posts } = Astro.props;
       link.href = item.resumeUrl;
       link.textContent = item.resumeTitle;
       meter.value = first[1].percent;
-      label.textContent = `已读 ${Math.min(99, Math.ceil(first[1].percent))}%`;
+      label.textContent = t(`已读 ${Math.min(99, Math.ceil(first[1].percent))}%`, `${Math.min(99, Math.ceil(first[1].percent))}% read`);
       card.hidden = false;
     };
 

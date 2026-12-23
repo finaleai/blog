@@ -1,9 +1,10 @@
 ---
-import { sitePath } from '../utils/site-path';
+import { locale } from '../utils/locale';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { estimateReadingTime, formatDateShort, getPublishedPosts } from '../utils/posts';
+const { t, en, page } = locale(Astro.url.pathname);
 
-const posts = (await getPublishedPosts()).filter(post => post.data.section === 'blog');
+const posts = (await getPublishedPosts(en)).filter(post => post.data.section === 'blog');
 const sortedPosts = [...posts].sort((a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf());
 const years = new Map<number, typeof posts>();
 const tags = new Map<string, number>();
@@ -19,46 +20,46 @@ for (const post of sortedPosts) {
   }
 }
 
-const topics = [...tags].sort(([a, aCount], [b, bCount]) => bCount - aCount || a.localeCompare(b, 'zh-CN'));
-const categoryOptions = [...categories].sort((a, b) => a.localeCompare(b, 'zh-CN'));
+const topics = [...tags].sort(([a, aCount], [b, bCount]) => bCount - aCount || a.localeCompare(b, en ? 'en' : 'zh-CN'));
+const categoryOptions = [...categories].sort((a, b) => a.localeCompare(b, en ? 'en' : 'zh-CN'));
 ---
 
-<BaseLayout title="博客" description="生活里的感受、思考和想与你分享的事。">
+<BaseLayout title={t('博客', 'Blog')} description={t('生活里的感受、思考和想与你分享的事。', 'Stories, conversations and thoughts from everyday life.')}>
   <header class="page-header desk">
-    <h1>博客</h1>
-    <p>生活里的感受、思考和想与你分享的事。</p>
+    <h1>{t('博客', 'Blog')}</h1>
+    <p>{t('生活里的感受、思考和想与你分享的事。', 'Stories, conversations and thoughts from everyday life.')}</p>
   </header>
 
-  <form class="archive-filters journal-card" id="archive-filters" aria-label="筛选博客" hidden>
+  <form class="archive-filters journal-card" id="archive-filters" aria-label={t('筛选博客', 'Filter posts')} hidden>
     <div class="archive-controls">
       <label class="archive-field archive-query">
-        <span>关键词</span>
-        <input name="q" type="search" placeholder="标题、简介或标签" maxlength="160" autocomplete="off" />
+        <span>{t('关键词', 'Keywords')}</span>
+        <input name="q" type="search" placeholder={t('标题、简介或标签', 'Title, description or tag')} maxlength="160" autocomplete="off" />
       </label>
       <label class="archive-field">
-        <span>分类</span>
+        <span>{t('分类', 'Category')}</span>
         <span class="archive-select">
           <select name="category">
-            <option value="">全部分类</option>
+            <option value="">{t('全部分类', 'All categories')}</option>
             {categoryOptions.map((category) => <option value={category}>{category}</option>)}
           </select>
         </span>
       </label>
       <label class="archive-field">
-        <span>年份</span>
+        <span>{t('年份', 'Year')}</span>
         <span class="archive-select">
           <select name="year">
-            <option value="">全部年份</option>
+            <option value="">{t('全部年份', 'All years')}</option>
             {[...years.keys()].map((year) => <option value={String(year)}>{year}</option>)}
           </select>
         </span>
       </label>
       <label class="archive-field">
-        <span>排序</span>
+        <span>{t('排序', 'Sort by')}</span>
         <span class="archive-select">
           <select name="sort">
-            <option value="">最新优先</option>
-            <option value="oldest">最早优先</option>
+            <option value="">{t('最新优先', 'Newest first')}</option>
+            <option value="oldest">{t('最早优先', 'Oldest first')}</option>
           </select>
         </span>
       </label>
@@ -66,9 +67,9 @@ const categoryOptions = [...categories].sort((a, b) => a.localeCompare(b, 'zh-CN
 
     {topics.length > 0 && (
       <fieldset class="archive-topics">
-        <legend>主题标签</legend>
+        <legend>{t('主题标签', 'Topics')}</legend>
         <div class="archive-tags">
-          <button type="button" class="tag-pill" data-archive-tag="" aria-pressed="true">全部</button>
+          <button type="button" class="tag-pill" data-archive-tag="" aria-pressed="true">{t('全部', 'All')}</button>
           {topics.map(([tag, count]) => (
             <button type="button" class="tag-pill" data-archive-tag={tag} aria-pressed="false">
               #{tag} <span class="tag-count">{count}</span>
@@ -79,14 +80,14 @@ const categoryOptions = [...categories].sort((a, b) => a.localeCompare(b, 'zh-CN
     )}
 
     <div class="archive-filter-footer">
-      <p id="archive-status" role="status">显示全部 {posts.length} 篇文章</p>
-      <button type="button" class="archive-clear" data-archive-clear hidden>清除筛选</button>
+      <p id="archive-status" role="status">{t(`显示全部 ${posts.length} 篇文章`, `All ${posts.length} posts`)}</p>
+      <button type="button" class="archive-clear" data-archive-clear hidden>{t('清除筛选', 'Clear filters')}</button>
     </div>
   </form>
 
   <div class="archive-empty journal-card" id="archive-empty" hidden={posts.length !== 0}>
-    <h2>{posts.length ? '没有符合筛选条件的文章' : '这里还没有文章'}</h2>
-    {posts.length > 0 && <p>可以换个关键词，或调整上方的筛选条件。</p>}
+    <h2>{posts.length ? t('没有符合筛选条件的文章', 'No matching posts') : t('这里还没有文章', 'No posts yet')}</h2>
+    {posts.length > 0 && <p>{t('可以换个关键词，或调整上方的筛选条件。', 'Try another keyword or change the filters above.')}</p>}
   </div>
 
   <div class="timeline" id="archive-timeline">
@@ -109,7 +110,7 @@ const categoryOptions = [...categories].sort((a, b) => a.localeCompare(b, 'zh-CN
                 data-archive-title={title}
                 data-archive-description={description}
               >
-                <a href={sitePath('/posts/' + post.id)} class="archive-link">
+                <a href={page('/posts/' + post.id)} class="archive-link">
                   <time class="archive-date" datetime={pubDate.toISOString().slice(0, 10)}>
                     {formatDateShort(pubDate).slice(5)}
                   </time>
@@ -120,7 +121,7 @@ const categoryOptions = [...categories].sort((a, b) => a.localeCompare(b, 'zh-CN
                     </div>
                     <p class="archive-description">{description}</p>
                     <div class="archive-sub">
-                      <span>约 {minutes} 分钟阅读</span>
+                      <span>{t(`约 ${minutes} 分钟阅读`, `${minutes} min read`)}</span>
                       {tags.length > 0 && (
                         <>
                           <span aria-hidden="true">·</span>
@@ -140,7 +141,9 @@ const categoryOptions = [...categories].sort((a, b) => a.localeCompare(b, 'zh-CN
 </BaseLayout>
 
 <script>
+  import { translate } from '../utils/locale';
   import { getSearchTerms, normalizeSearchText } from '../utils/site-search';
+  const t = translate(document.documentElement.lang === 'en');
 
   const form = document.querySelector<HTMLFormElement>('#archive-filters');
   const timeline = document.getElementById('archive-timeline');
@@ -221,7 +224,7 @@ const categoryOptions = [...categories].sort((a, b) => a.localeCompare(b, 'zh-CN
         button.setAttribute('aria-pressed', String(button.dataset.archiveTag === tag));
       }
 
-      status.textContent = hasFilters ? '显示 ' + visibleCount + ' / ' + total + ' 篇文章' : '显示全部 ' + total + ' 篇文章';
+      status.textContent = hasFilters ? t('显示 ' + visibleCount + ' / ' + total + ' 篇文章', visibleCount + ' / ' + total + ' posts') : t('显示全部 ' + total + ' 篇文章', 'All ' + total + ' posts');
       empty.hidden = visibleCount > 0;
       if (clear) clear.hidden = !hasFilters && !newOrder;
     }
@@ -561,6 +564,10 @@ const categoryOptions = [...categories].sort((a, b) => a.localeCompare(b, 'zh-CN
     }
   }
 
+  @media (max-width: 660px) {
+    :global(html:lang(en)) .archive-controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    :global(html:lang(en)) .archive-field:last-child { grid-column: 1 / -1; }
+  }
   @media (max-width: 370px) {
     .archive-controls {
       grid-template-columns: repeat(2, minmax(0, 1fr));

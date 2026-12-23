@@ -1,34 +1,36 @@
 ---
+import { locale } from '../utils/locale';
 import { sitePath } from '../utils/site-path';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import PostCard from '../components/PostCard.astro';
 import ContinueReading from '../components/ContinueReading.astro';
 import Spark from '../components/Spark.astro';
 import { getPublishedPosts } from '../utils/posts';
-const posts = await getPublishedPosts();
+const { t, en, page } = locale(Astro.url.pathname);
+const posts = await getPublishedPosts(en);
 const blog = posts.filter(post => post.data.section === 'blog');
 const notes = posts.filter(post => post.data.section === 'notes');
 ---
 
 <BaseLayout wide>
-  <section slot="hero" class="film" aria-label="从一束光出发">
+  <section slot="hero" class="film" aria-label={t('从一束光出发', 'A Journey in Light')}>
     <video id="light-film" muted autoplay loop playsinline controls preload="metadata"
       poster={sitePath('/media/light.jpg')} src={sitePath('/media/light-1080p60.mp4')}
-      width="1920" height="1080" aria-label="从薄膜干涉到黑洞，54 秒循环短片">
-      <a href={sitePath('/media/light-1080p60.mp4')}>观看从一束光出发</a>
+      width="1920" height="1080" aria-label={t('从薄膜干涉到黑洞，54 秒循环短片', 'A 54-second loop from thin-film interference to black holes')}>
+      <a href={sitePath('/media/light-1080p60.mp4')}>{t('观看从一束光出发', 'Watch A Journey in Light')}</a>
     </video>
     <button type="button" aria-controls="light-film" class="reopen" hidden>
       <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M3 1.5 14 8 3 14.5z"/></svg>
-      展开视频
+      {t('展开视频', 'Show video')}
     </button>
   </section>
-  <section class="posts" id="articles" aria-label="最新博客与笔记">
+  <section class="posts" id="articles" aria-label={t('最新博客与笔记', 'Latest posts and notes')}>
     <ContinueReading posts={posts} />
     <div class="home-columns">
       <section aria-labelledby="blog-heading">
         <div class="section-head">
-          <h2 id="blog-heading"><Spark size={27} />博客</h2>
-          <a href={sitePath('/archive')}>全部博客
+          <h2 id="blog-heading"><Spark size={27} />{t('博客', 'Blog')}</h2>
+          <a href={page('/archive')}>{t('全部博客', 'All posts')}
             <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M3 12h17m-6-6 6 6-6 6"/>
             </svg>
@@ -36,13 +38,13 @@ const notes = posts.filter(post => post.data.section === 'notes');
         </div>
         <div class="posts-grid">
           {blog.slice(0, 2).map(post => <PostCard post={post} />)}
-          {!blog.length && <p>还没有发布博客。</p>}
+          {!blog.length && <p>{t('还没有发布博客。', 'No posts yet.')}</p>}
         </div>
       </section>
       <section aria-labelledby="notes-heading" class="notes">
         <div class="section-head">
-          <h2 id="notes-heading"><Spark size={27} />笔记</h2>
-          <a href={sitePath('/kb/')}>全部笔记
+          <h2 id="notes-heading"><Spark size={27} />{t('笔记', 'Notes')}</h2>
+          <a href={page('/kb/')}>{t('全部笔记', 'All notes')}
             <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M3 12h17m-6-6 6 6-6 6"/>
             </svg>
@@ -50,7 +52,7 @@ const notes = posts.filter(post => post.data.section === 'notes');
         </div>
         <div class="posts-grid">
           {notes.slice(0, 2).map(post => <PostCard post={post} />)}
-          {!notes.length && <p>还没有发布笔记。</p>}
+          {!notes.length && <p>{t('还没有发布笔记。', 'No notes yet.')}</p>}
         </div>
       </section>
     </div>

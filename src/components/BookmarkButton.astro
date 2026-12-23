@@ -1,4 +1,6 @@
 ---
+import { locale } from '../utils/locale';
+const { t } = locale(Astro.url.pathname);
 interface Props {
   postId: string;
   variant?: 'full' | 'icon';
@@ -11,19 +13,21 @@ const { postId, variant = 'full' } = Astro.props;
   type="button"
   class:list={['bookmark-button', { 'bookmark-icon': variant === 'icon' }]}
   data-bookmark-id={postId}
-  aria-label="收藏文章"
+  aria-label={t('收藏文章', 'Bookmark article')}
   aria-pressed="false"
-  title="收藏文章"
+  title={t('收藏文章', 'Bookmark article')}
   hidden
 >
   <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
     <path d="M6 5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16l-6-4-6 4Z" />
   </svg>
-  {variant === 'full' && <span data-bookmark-label>收藏</span>}
+  {variant === 'full' && <span data-bookmark-label>{t('收藏', 'Save')}</span>}
 </button>
 
 <script>
+  import { translate } from '../utils/locale';
   import { bookmarksChanged, getBookmarks, toggleBookmark } from '../utils/reading';
+  const t = translate(document.documentElement.lang === 'en');
 
   const buttons = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-bookmark-id]'));
   const status = document.getElementById('site-announcement');
@@ -33,10 +37,10 @@ const { postId, variant = 'full' } = Astro.props;
     for (const button of buttons) {
       const saved = bookmarked.has(button.dataset.bookmarkId ?? '');
       button.setAttribute('aria-pressed', String(saved));
-      button.title = saved ? '取消收藏' : '收藏文章';
+      button.title = saved ? t('取消收藏', 'Remove bookmark') : t('收藏文章', 'Bookmark article');
       button.setAttribute('aria-label', button.title);
       const label = button.querySelector('[data-bookmark-label]');
-      if (label) label.textContent = saved ? '已收藏' : '收藏';
+      if (label) label.textContent = saved ? t('已收藏', 'Saved') : t('收藏', 'Save');
       button.hidden = false;
     }
   }
@@ -47,7 +51,7 @@ const { postId, variant = 'full' } = Astro.props;
       if (!postId) return;
       const saved = toggleBookmark(postId);
       if (status) {
-        status.textContent = saved === null ? '浏览器暂时无法保存收藏' : saved ? '已收藏文章' : '已取消收藏';
+        status.textContent = saved === null ? t('浏览器暂时无法保存收藏', 'Could not save the bookmark in this browser') : saved ? t('已收藏文章', 'Article saved') : t('已取消收藏', 'Bookmark removed');
       }
     });
   }

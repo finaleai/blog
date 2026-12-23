@@ -1,4 +1,5 @@
 ---
+import { locale } from '../../utils/locale';
 import { sitePath } from '../../utils/site-path';
 import { render } from 'astro:content';
 import BaseLayout from '../../layouts/BaseLayout.astro';
@@ -8,35 +9,36 @@ import { KNOWLEDGE_SECTIONS } from '../../data/knowledge';
 import { formatDateShort, getPublishedPosts, stripMarkdown } from '../../utils/posts';
 import { referenceSections } from '../../utils/reference-sections';
 import '../../styles/collections.css';
+const { t, en, page } = locale(Astro.url.pathname);
 
-const posts = (await getPublishedPosts()).filter(p => p.data.section === 'notes');
-const categories = new Set([...posts.map(p => p.data.category), ...KNOWLEDGE_SECTIONS.map(s => s.title)]);
+const posts = (await getPublishedPosts(en)).filter(p => p.data.section === 'notes');
+const categories = new Set([...posts.map(p => p.data.category), ...KNOWLEDGE_SECTIONS.map(s => en ? s.english : s.title)]);
 const notes = await Promise.all(posts.map(async (post) => {
   const { category, title, tags, description } = post.data;
-  const chapters = category === '参考资料' && post.data.showChapterCards
+  const chapters = category === t('参考资料', 'References') && post.data.showChapterCards
     ? referenceSections(post.body ?? '', (await render(post)).headings)
     : [];
   return {
-    post, chapters, href: sitePath('/posts/' + post.id),
+    post, chapters, href: page('/posts/' + post.id),
     searchable: [title, description, category, ...tags, stripMarkdown(post.body)].join(' '),
   };
 }));
 ---
 
-<BaseLayout title="笔记" description="学习笔记、读书笔记、设备使用方法和参考资料。">
+<BaseLayout title={t('笔记', 'Notes')} description={t('学习笔记、读书笔记、设备使用方法和参考资料。', 'Study notes, reading notes, guides and references.')}>
   <header class="page-header coast">
-    <h1>笔记</h1>
-    <p>记下读过的书、做过的实验和用得上的方法。</p>
+    <h1>{t('笔记', 'Notes')}</h1>
+    <p>{t('记下读过的书、做过的实验和用得上的方法。', 'Books I’ve read, experiments I’ve tried and techniques I use.')}</p>
   </header>
 
-  <form class="collection-controls journal-card" id="note-filters" aria-label="筛选笔记" hidden>
+  <form class="collection-controls journal-card" id="note-filters" aria-label={t('筛选笔记', 'Filter notes')} hidden>
     <div class="filter-row">
       <fieldset>
-        <legend class="sr-only">笔记分类</legend>
+        <legend class="sr-only">{t('笔记分类', 'Note categories')}</legend>
         {['', ...categories].map(category => (
           <label>
             <input type="radio" class="sr-only" name="category" value={category} checked={!category} />
-            <span class="tag-pill">{category || '全部'}</span>
+            <span class="tag-pill">{category || t('全部', 'All')}</span>
           </label>
         ))}
       </fieldset>
@@ -44,15 +46,15 @@ const notes = await Promise.all(posts.map(async (post) => {
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
           <circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/>
         </svg>
-        <input type="search" name="q" aria-label="搜索笔记" placeholder="搜标题、正文或标签" maxlength="160" />
+        <input type="search" name="q" aria-label={t('搜索笔记', 'Search notes')} placeholder={t('搜标题、正文或标签', 'Search titles, text or tags')} maxlength="160" />
       </label>
     </div>
     <div class="collection-actions">
       <div class="collection-fields">
-        <label class="collection-check"><input type="checkbox" name="saved" value="1" />只看收藏</label>
-        <p class="collection-count" role="status" id="note-count">{notes.length} 篇笔记</p>
+        <label class="collection-check"><input type="checkbox" name="saved" value="1" />{t('只看收藏', 'Saved only')}</label>
+        <p class="collection-count" role="status" id="note-count">{t(`${notes.length} 篇笔记`, `${notes.length} notes`)}</p>
       </div>
-      <button class="tag-pill collection-reset" type="reset">清除筛选</button>
+      <button class="tag-pill collection-reset" type="reset">{t('清除筛选', 'Clear filters')}</button>
     </div>
   </form>
 
@@ -74,33 +76,35 @@ const notes = await Promise.all(posts.map(async (post) => {
           <div class="card-actions">
             <BookmarkButton postId={post.id} />
             <PermalinkButton href={href} label={post.data.title} />
-            <a href={href} class="open-link">阅读全文<span aria-hidden="true">→</span></a>
+            <a href={href} class="open-link">{t('阅读全文', 'Read more')}<span aria-hidden="true">→</span></a>
           </div>
         </article>
         {chapters.map((chapter, index) => (
           <article class="note-card chapter journal-card" data-chapter={[chapter.text, ...chapter.items].join(' ')}>
             <div class="card-top">
-              <span class="category-badge">第 {index + 1} 节</span>
-              <span>{chapter.items.length} 条资料</span>
+              <span class="category-badge">{t(`第 ${index + 1} 节`, `Section ${index + 1}`)}</span>
+              <span>{t(`${chapter.items.length} 条资料`, `${chapter.items.length} resources`)}</span>
             </div>
             <h3><a href={href + '#' + chapter.slug}>{chapter.text}</a></h3>
             <ul>{chapter.items.slice(0, 3).map(item => <li>{item}</li>)}</ul>
             <div class="card-actions">
               <PermalinkButton href={href + '#' + chapter.slug} label={chapter.text} />
-              <a class="open-link" href={href + '#' + chapter.slug}>查看本节<span aria-hidden="true">→</span></a>
+              <a class="open-link" href={href + '#' + chapter.slug}>{t('查看本节', 'Open section')}<span aria-hidden="true">→</span></a>
             </div>
           </article>
         ))}
       </div>
     ))}
   </div>
-  <p class="collection-empty journal-card" id="note-empty" hidden={notes.length > 0}>还没有发布笔记。</p>
+  <p class="collection-empty journal-card" id="note-empty" hidden={notes.length > 0}>{t('还没有发布笔记。', 'No notes yet.')}</p>
 </BaseLayout>
 
 <script>
+  import { translate } from '../../utils/locale';
   import { connectCollectionFilters } from '../../scripts/collection-filters';
   import { getBookmarks, bookmarksChanged } from '../../utils/reading';
   import { normalizeSearchText, getSearchTerms } from '../../utils/site-search';
+  const t = translate(document.documentElement.lang === 'en');
 
   const form = document.querySelector<HTMLFormElement>('#note-filters');
   const count = document.getElementById('note-count');
@@ -128,11 +132,11 @@ const notes = await Promise.all(posts.map(async (post) => {
         const matching = chapters.filter(chapter => terms.every(term => chapter.text.includes(term)));
         for (const chapter of chapters) chapter.card.hidden = matching.length > 0 && !matching.includes(chapter);
       }
-      count.textContent = visible + ' 篇笔记';
+      count.textContent = t(visible + ' 篇笔记', visible + (visible === 1 ? ' note' : ' notes'));
       empty.hidden = visible > 0;
       empty.textContent = !terms.length && category && !saved
-        ? '还没有「' + category + '」笔记。'
-        : saved ? '当前筛选下还没有收藏的笔记。' : '没有匹配的笔记，试试其他关键词。';
+        ? t('还没有「' + category + '」笔记。', 'No notes in ' + category + ' yet.')
+        : saved ? t('当前筛选下还没有收藏的笔记。', 'No saved notes match these filters.') : t('没有匹配的笔记，试试其他关键词。', 'No matching notes. Try different keywords.');
     });
     form.querySelector('input[type=search]')?.addEventListener('input', refresh);
     window.addEventListener(bookmarksChanged, refresh);

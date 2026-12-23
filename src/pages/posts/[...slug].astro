@@ -1,4 +1,5 @@
 ---
+import { locale } from '../../utils/locale';
 import { sitePath } from '../../utils/site-path';
 import { render } from 'astro:content';
 import ArticleNotes from '../../components/ArticleNotes.astro';
@@ -7,31 +8,10 @@ import PermalinkButton from '../../components/PermalinkButton.astro';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import { estimateReadingTime, formatDateCN, getPublishedPosts, type PostEntry } from '../../utils/posts';
 import '../../styles/article-print.css';
+const { t, en, page } = locale(Astro.url.pathname);
 
-export async function getStaticPaths() {
-  const all = await getPublishedPosts();
-  return (['blog', 'notes'] as const).flatMap(section => {
-    const posts = all.filter(post => post.data.section === section);
-    return posts.map((post, index) => {
-      const prevPost = posts[index + 1] ?? null;
-      const nextPost = posts[index - 1] ?? null;
-      const excludedIds = new Set([post.id, prevPost?.id, nextPost?.id]);
-      const relatedPosts = posts
-        .filter((candidate) => !excludedIds.has(candidate.id))
-        .map((candidate) => {
-          const matchingTags = candidate.data.tags.filter((tag) => post.data.tags.includes(tag)).length;
-          const sameCategory = candidate.data.category === post.data.category;
-          return { candidate, score: matchingTags * 2 + Number(sameCategory) };
-        })
-        .filter(({ score }) => score > 0)
-        .sort((a, b) => b.score - a.score || b.candidate.data.pubDate.valueOf() - a.candidate.data.pubDate.valueOf())
-        .slice(0, 3)
-        .map(({ candidate }) => candidate);
-
-      return { params: { slug: post.id }, props: { post, prevPost, nextPost, relatedPosts } };
-    });
-  });
-}
+import { postPaths } from '../../utils/post-paths';
+export const getStaticPaths = () => postPaths(false);
 
 interface Props {
   post: PostEntry;
@@ -41,16 +21,21 @@ interface Props {
 }
 
 const { post, prevPost, nextPost, relatedPosts } = Astro.props;
+const dateLabel = (date: Date) => en ? date.toLocaleDateString('en-US', { dateStyle: 'long', timeZone: 'UTC' }) : formatDateCN(date);
 const { Content, headings } = await render(post);
 const { title, description, pubDate, updatedDate, cover, coverAlt, category, tags } = post.data;
 const isNote = post.data.section === 'notes';
-const sectionPath = sitePath(isNote ? '/kb/' : '/archive');
+const sectionPath = page(isNote ? '/kb/' : '/archive');
 const { words, minutes } = estimateReadingTime(post.body);
 const tocHeadings = headings.filter((h) => h.depth >= 2 && h.depth <= post.data.tocDepth);
 const hasToc = tocHeadings.length > 0;
+const counterpart = (await getPublishedPosts(!en)).find(entry => entry.id === post.id);
+const otherHeadings = counterpart ? (await render(counterpart)).headings : [];
+// Both editions follow the same chapter order. Keep their own native Markdown anchors.
+const otherSlugs = otherHeadings.filter(h => h.depth >= 2 && h.depth <= post.data.tocDepth).map(h => h.slug);
 ---
 
-<BaseLayout section={post.data.section} title={title} description={description} image={cover} wide={hasToc}>
+<BaseLayout section={post.data.section} title={title} description={description} image={cover} wide={hasToc} paired={Boolean(counterpart)}>
   <div class="reading-progress-track" id="reading-progress-track" aria-hidden="true">
     <div class="reading-progress-bar" id="reading-progress-bar"></div>
   </div>
@@ -58,7 +43,7 @@ const hasToc = tocHeadings.length > 0;
   <div class:list={['article-layout', { 'has-toc': hasToc }]}>
     <article class="article-main journal-card" data-article-id={post.id}>
       <div class="article-top-nav">
-        <a href={sectionPath} class="back-link">← {isNote ? '全部笔记' : '全部博客'}</a>
+        <a href={sectionPath} class="back-link">← {isNote ? t('全部笔记', 'All notes') : t('全部博客', 'All posts')}</a>
         <span class="category-badge">{category}</span>
       </div>
 
@@ -67,17 +52,17 @@ const hasToc = tocHeadings.length > 0;
         <p class="article-desc">{description}</p>
 
         <div class="article-meta">
-          <span>发布于 <time datetime={pubDate.toISOString().slice(0, 10)}>{formatDateCN(pubDate)}</time></span>
+          <span>{t('发布于', 'Published')} <time datetime={pubDate.toISOString().slice(0, 10)}>{dateLabel(pubDate)}</time></span>
           {updatedDate && (
             <>
               <span class="dot">·</span>
-              <span>更新于 <time datetime={updatedDate.toISOString().slice(0, 10)}>{formatDateCN(updatedDate)}</time></span>
+              <span>{t('更新于', 'Updated')} <time datetime={updatedDate.toISOString().slice(0, 10)}>{dateLabel(updatedDate)}</time></span>
             </>
           )}
           <span class="dot">·</span>
-          <span>约 {words} 字</span>
+          <span>{t(`约 ${words} 字`, `${words} words`)}</span>
           <span class="dot">·</span>
-          <span>预计阅读 {minutes} 分钟</span>
+          <span>{t(`预计阅读 ${minutes} 分钟`, `${minutes} min read`)}</span>
         </div>
 
         {tags.length > 0 && (
@@ -91,20 +76,20 @@ const hasToc = tocHeadings.length > 0;
         )}
       </header>
 
-      <div class="reader-toolbar" role="group" aria-label="阅读工具" data-reader-toolbar hidden>
+      <div class="reader-toolbar" role="group" aria-label={t('阅读工具', 'Reading tools')} data-reader-toolbar hidden>
         <label class="reader-size">
-          正文字号
+          {t('正文字号', 'Text size')}
           <select data-reader-size>
-            <option value="default">默认</option>
-            <option value="large">较大</option>
-            <option value="extra-large">最大</option>
+            <option value="default">{t('默认', 'Default')}</option>
+            <option value="large">{t('较大', 'Large')}</option>
+            <option value="extra-large">{t('最大', 'Largest')}</option>
           </select>
         </label>
-        <PermalinkButton href={sitePath(`/posts/${post.id}`)} label={title} variant="toolbar" />
+        <PermalinkButton href={page(`/posts/${post.id}`)} label={title} variant="toolbar" />
         <BookmarkButton postId={post.id} />
-        <button class="reader-button" type="button" data-reader-print>打印</button>
-        <a class="reader-button reader-notes-link" href="#article-notes" data-jump-to-notes hidden>笔记</a>
-        <button class="reader-button reader-resume" type="button" data-reader-resume hidden>继续阅读</button>
+        <button class="reader-button" type="button" data-reader-print>{t('打印', 'Print')}</button>
+        <a class="reader-button reader-notes-link" href="#article-notes" data-jump-to-notes hidden>{t('笔记', 'Notes')}</a>
+        <button class="reader-button reader-resume" type="button" data-reader-resume hidden>{t('继续阅读', 'Continue reading')}</button>
       </div>
 
       {cover && (
@@ -116,10 +101,10 @@ const hasToc = tocHeadings.length > 0;
 
       {hasToc && (
         <details class:list={['mobile-toc', { 'long-toc': tocHeadings.length >= 9 }]}>
-          <summary>文章目录（{tocHeadings.length} 节）</summary>
-          <nav aria-label="移动端文章目录">
+          <summary>{t(`文章目录（${tocHeadings.length} 节）`, `Contents (${tocHeadings.length} sections)`)}</summary>
+          <nav aria-label={t('移动端文章目录', 'Contents on mobile')}>
             <ul>
-              {tocHeadings.map((h) => (
+              {tocHeadings.map((h, index) => (
                 <li class:list={[`depth-${h.depth}`]}>
                   <a href={`#${h.slug}`} data-toc-slug={h.slug}>{h.text}</a>
                 </li>
@@ -140,16 +125,16 @@ const hasToc = tocHeadings.length > 0;
       <hr class="dashed-divider" />
 
       {(prevPost || nextPost) && (
-        <nav class="post-pager" aria-label="相邻文章">
+        <nav class="post-pager" aria-label={t('相邻文章', 'Adjacent posts')}>
           {prevPost && (
-            <a href={sitePath(`/posts/${prevPost.id}`)} class="pager-card">
-              <span class="pager-label">上一篇</span>
+            <a href={page(`/posts/${prevPost.id}`)} class="pager-card">
+              <span class="pager-label">{t('上一篇', 'Previous')}</span>
               <span class="pager-title">{prevPost.data.title}</span>
             </a>
           )}
           {nextPost && (
-            <a href={sitePath(`/posts/${nextPost.id}`)} class="pager-card pager-next">
-              <span class="pager-label">下一篇</span>
+            <a href={page(`/posts/${nextPost.id}`)} class="pager-card pager-next">
+              <span class="pager-label">{t('下一篇', 'Next')}</span>
               <span class="pager-title">{nextPost.data.title}</span>
             </a>
           )}
@@ -157,11 +142,11 @@ const hasToc = tocHeadings.length > 0;
       )}
       {relatedPosts.length > 0 && (
         <section class="related-posts" aria-labelledby="related-heading">
-          <h2 id="related-heading">相关阅读</h2>
+          <h2 id="related-heading">{t('相关阅读', 'Related reading')}</h2>
           <ul>
             {relatedPosts.map((related) => (
               <li>
-                <a href={sitePath(`/posts/${related.id}`)} class="pager-card">
+                <a href={page(`/posts/${related.id}`)} class="pager-card">
                   <span class="pager-label">{related.data.category}</span>
                   <span class="pager-title">{related.data.title}</span>
                 </a>
@@ -175,12 +160,12 @@ const hasToc = tocHeadings.length > 0;
     {hasToc && (
       <aside class="toc-sidebar" aria-labelledby="desktop-toc-heading">
         <div class="toc-box journal-card">
-          <div class="toc-title" id="desktop-toc-heading">文章目录</div>
+          <div class="toc-title" id="desktop-toc-heading">{t('文章目录', 'Contents')}</div>
           <nav class="toc-nav" aria-labelledby="desktop-toc-heading">
             <ul>
-              {tocHeadings.map((h) => (
+              {tocHeadings.map((h, index) => (
                 <li class:list={[`depth-${h.depth}`]}>
-                  <a href={`#${h.slug}`} class="toc-link" data-toc-slug={h.slug}>
+                  <a href={`#${h.slug}`} class="toc-link" data-toc-slug={h.slug} data-alternate={otherSlugs.length === tocHeadings.length ? otherSlugs[index] : undefined}>
                     {h.text}
                   </a>
                 </li>
@@ -257,6 +242,8 @@ const hasToc = tocHeadings.length > 0;
   .prose :global(pre) { font-size: 0.9em; }
 
   .article-top-nav {
+    flex-wrap: wrap;
+    gap: 8px;
     display: flex;
     align-items: center;
     justify-content: space-between;

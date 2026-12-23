@@ -1,31 +1,32 @@
 ---
-import { sitePath } from '../utils/site-path';
+import { locale } from '../utils/locale';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import BookmarkButton from '../components/BookmarkButton.astro';
 import ReadingBackup from '../components/ReadingBackup.astro';
 import OfflinePanel from '../components/OfflinePanel.astro';
 import { formatDateShort, getPublishedPosts } from '../utils/posts';
+const { t, en, page } = locale(Astro.url.pathname);
 
-const posts = await getPublishedPosts();
+const posts = await getPublishedPosts(en);
 ---
 
-<BaseLayout title="我的阅读" description="在这个浏览器中查看收藏与最近阅读的文章。" noindex>
+<BaseLayout title={t('我的阅读', 'Reading')} description={t('在这个浏览器中查看收藏与最近阅读的文章。', 'View bookmarks and recent reading in this browser.')} noindex>
   <header class="page-header desk">
-    <h1>我的阅读</h1>
-    <p>收藏与阅读进度保存在当前浏览器中。</p>
+    <h1>{t('我的阅读', 'Reading')}</h1>
+    <p>{t('收藏与阅读进度保存在当前浏览器中。', 'Your bookmarks and reading progress are saved in this browser.')}</p>
   </header>
 
-  <noscript><p>开启 JavaScript 后可以查看收藏与最近阅读。浏览<a href={sitePath('/archive')}>博客</a>和<a href={sitePath('/kb/')}>笔记</a></p></noscript>
+  <noscript><p>{t('开启 JavaScript 后可以查看收藏与最近阅读。浏览', 'Enable JavaScript to see bookmarks and recent reading. Browse the ')}<a href={page('/archive')}>{t('博客', 'Blog')}</a>{t('和', ' and ')}<a href={page('/kb/')}>{t('笔记', 'Notes')}</a></p></noscript>
 
   <div class="reading-sections" data-reading-page hidden>
     <section class="reading-section journal-card" aria-labelledby="bookmarks-heading">
-      <h2 id="bookmarks-heading" tabindex="-1">文章收藏</h2>
-      <p data-empty-bookmarks>还没有收藏。去看看<a href={sitePath('/archive')}>博客</a>或<a href={sitePath('/kb/')}>笔记</a>。</p>
+      <h2 id="bookmarks-heading" tabindex="-1">{t('文章收藏', 'Bookmarks')}</h2>
+      <p data-empty-bookmarks>{t('还没有收藏。去看看', 'No bookmarks yet. Explore the ')}<a href={page('/archive')}>{t('博客', 'Blog')}</a>{t('或', ' or ')}<a href={page('/kb/')}>{t('笔记', 'Notes')}</a>{t('。', '.')}</p>
       <ul class="reading-list" data-bookmarks>
         {posts.map(({ id, data }) => (
           <li class="reading-row" data-reading-id={id} hidden>
             <div class="reading-copy">
-              <a href={sitePath(`/posts/${id}`)}>{data.title}</a>
+              <a href={page(`/posts/${id}`)}>{data.title}</a>
               <span>{data.category} · <time datetime={data.pubDate.toISOString()}>{formatDateShort(data.pubDate)}</time></span>
             </div>
             <BookmarkButton postId={id} />
@@ -35,29 +36,29 @@ const posts = await getPublishedPosts();
     </section>
 
     <section class="reading-section journal-card" aria-labelledby="history-heading">
-      <h2 id="history-heading">最近阅读</h2>
-      <p data-empty-history>读过的文章和进度会显示在这里。</p>
+      <h2 id="history-heading">{t('最近阅读', 'Recently read')}</h2>
+      <p data-empty-history>{t('读过的文章和进度会显示在这里。', 'Articles you’ve read and your progress will appear here.')}</p>
       <ul class="reading-list" data-reading-history>
         {posts.map(({ id, data }) => (
           <li class="reading-row reading-history-row" data-reading-id={id} hidden>
             <div class="reading-copy">
-              <a href={sitePath(`/posts/${id}`)} data-history-link>{data.title}</a>
+              <a href={page(`/posts/${id}`)} data-history-link>{data.title}</a>
               <span data-history-label></span>
             </div>
-            <progress value="0" max="100" aria-label={`${data.title}的阅读进度`}></progress>
+            <progress value="0" max="100" aria-label={t(`${data.title}的阅读进度`, `Reading progress for ${data.title}`)}></progress>
           </li>
         ))}
       </ul>
     </section>
 
     <section class="reading-section journal-card" aria-labelledby="notes-heading">
-      <h2 id="notes-heading">私人读书笔记</h2>
-      <p data-empty-notes>可以在文章页写下自己的读后感。</p>
+      <h2 id="notes-heading">{t('私人读书笔记', 'Private notes')}</h2>
+      <p data-empty-notes>{t('可以在文章页写下自己的读后感。', 'Write a note at the end of any article.')}</p>
       <ul class="reading-list" data-reading-notes>
         {posts.map(({ id, data }) => (
           <li class="reading-row" data-reading-id={id} hidden>
             <div class="reading-copy">
-              <a href={sitePath(`/posts/${id}#article-notes`)}>{data.title}</a>
+              <a href={page(`/posts/${id}#article-notes`)}>{data.title}</a>
               <span class="reading-note-excerpt" data-note-excerpt></span>
             </div>
           </li>
@@ -71,9 +72,11 @@ const posts = await getPublishedPosts();
 </BaseLayout>
 
 <script>
+  import { translate } from '../utils/locale';
   import { bookmarksChanged, getBookmarks, getReadingProgress } from '../utils/reading';
   import { getArticleNotes } from '../utils/article-notes';
   import { readingDataChanged } from '../utils/reading-backup';
+  const t = translate(document.documentElement.lang === 'en');
 
   const page = document.querySelector<HTMLElement>('[data-reading-page]');
   const bookmarks = document.querySelector<HTMLUListElement>('[data-bookmarks]');
@@ -90,7 +93,7 @@ const posts = await getPublishedPosts();
     const bookmarkRows = rowsById(bookmarks);
     const historyRows = rowsById(history);
     const noteRows = rowsById(notes);
-    const dateFormat = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium' });
+    const dateFormat = new Intl.DateTimeFormat(document.documentElement.lang, { dateStyle: 'medium' });
 
     const refresh = () => {
       const saved = getBookmarks().filter((id) => bookmarkRows.has(id));
@@ -116,7 +119,7 @@ const posts = await getPublishedPosts();
           link.href = url.href;
         }
         if (label) {
-          const read = finished ? '已读完' : `已读 ${Math.min(99, Math.ceil(progress.percent))}%`;
+          const read = finished ? t('已读完', 'Finished') : t(`已读 ${Math.min(99, Math.ceil(progress.percent))}%`, `${Math.min(99, Math.ceil(progress.percent))}% read`);
           const date = new Date(progress.updatedAt);
           label.textContent = Number.isFinite(date.valueOf()) ? `${read} · ${dateFormat.format(date)}` : read;
         }

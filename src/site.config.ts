@@ -13,9 +13,9 @@ export const SITE_CONFIG = {
     github: 'https://github.com/finaleai',
   },
   nav: [
-    { label: '首页', href: '/' },
-    { label: '笔记', href: '/kb/' },
-    { label: '博客', href: '/archive' },
-    { label: '项目', href: '/projects' },
+    { label: '首页', english: 'Home', href: '/' },
+    { label: '笔记', english: 'Notes', href: '/kb/' },
+    { label: '博客', english: 'Blog', href: '/archive' },
+    { label: '项目', english: 'Projects', href: '/projects' },
   ],
 } as const;
